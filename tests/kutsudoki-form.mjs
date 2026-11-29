@@ -19,6 +19,7 @@ assert.ok(!fs.existsSync(new URL("../_data/shoe_catalog.yml", import.meta.url)))
 assert.ok(html.includes("シューズの記録は統計に利用しています"));
 assert.ok(/<header[^>]*class="shoe-tool__hero[\s\S]*?class="shoe-tool__notice"[\s\S]*?href="\/running\/privacypolicy.html"[\s\S]*?<\/header>/.test(html));
 assert.ok(!html.includes('id="share-stats"'));
+assert.ok(!html.includes('id="cancel-edit"'));
 
 class Element {
   constructor(id = "") {
@@ -28,7 +29,9 @@ class Element {
     this.value = "";
     this.disabled = false;
     this.hidden = false;
+    this.open = false;
     this.attributes = {};
+    this.style = {};
   }
   set innerHTML(value) {
     this.children = [];
@@ -52,12 +55,16 @@ class Element {
 }
 
 async function startApp(saved = [], enabled = false, communityStats = [], settings = {}) {
-  const ids = ["record-form", "record-heading", "submit-record", "cancel-edit", "clear-all", "form-status",
+  const ids = ["record-form", "record-heading", "record-help", "lifecycle", "record-tab-active", "record-tab-retired", "record-list-panel", "submit-record", "clear-all", "form-status",
     "records-body", "personal-stats-body", "community-stats-body", "community-status",
+    "personal-records-count", "personal-stats-count",
     "community-tab-top", "community-tab-search", "community-stats-panel", "community-search-controls", "community-search",
+    "community-manufacturers",
+    "community-ranking-scale", "community-ranking-maximum",
     "manufacturer", "shoe-name", "custom-manufacturer", "custom-shoe-name",
     "custom-manufacturer-wrap", "custom-shoe-name-wrap", "manufacturer-name-options", "model-name-suggestions", "distance", "pair-label"];
   const elements = Object.fromEntries(ids.map((id) => [id, new Element(id)]));
+  elements.lifecycle.value = "active";
   const storage = new Map([["shoeLifespanRecordsV2", JSON.stringify(saved)]]);
   const config = { dataset: { supabaseUrl: enabled ? "https://example.supabase.co" : "", supabasePublishableKey: enabled ? "test-public-key" : "" } };
   const fields = { manufacturer: "manufacturer", shoeModel: "shoe-name", customShoeModel: "custom-shoe-name", distance: "distance", pairLabel: "pair-label" };
@@ -66,11 +73,15 @@ async function startApp(saved = [], enabled = false, communityStats = [], settin
   const warnings = [];
   elements["record-form"].reset = () => {
     for (const id of ["manufacturer", "shoe-name", "custom-manufacturer", "custom-shoe-name", "distance", "pair-label"]) elements[id].value = "";
+    elements.lifecycle.value = "active";
   };
   const context = vm.createContext({
     shoeNames,
-    console: { ...console, warn: (...args) => warnings.push(args) }, crypto: webcrypto, window: { crypto: webcrypto, confirm: () => true },
-    document: { querySelector: () => config, getElementById: (id) => elements[id], createElement: () => new Element() },
+    console: { ...console, warn: (...args) => warnings.push(args) }, crypto: webcrypto,
+    window: { crypto: webcrypto, confirm: () => true, matchMedia: () => ({ matches: settings.mobile === true }) },
+    document: { querySelector: () => config, getElementById: (id) => elements[id], createElement: (tag) => {
+      const element = new Element(); element.tagName = tag.toUpperCase(); return element;
+    } },
     localStorage: { getItem: (key) => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value) },
     FormData: class { get(name) { return elements[fields[name]]?.value || ""; } },
     fetch: async (url, options = {}) => {
@@ -86,6 +97,7 @@ async function startApp(saved = [], enabled = false, communityStats = [], settin
         };
       }
       if (url.includes("/rest/v1/shoe_lifespan_stats")) {
+        if (settings.statsGate) await settings.statsGate;
         const offset = Number(new URL(url).searchParams.get("offset"));
         return { ok: !settings.statsFailure, status: settings.statsFailure ? 503 : 200,
           json: async () => communityStats.slice(offset, offset + (settings.statsPageSize || 1000)) };
@@ -96,7 +108,45 @@ async function startApp(saved = [], enabled = false, communityStats = [], settin
   });
   new vm.Script(source).runInContext(context);
   await new Promise((resolve) => setImmediate(resolve));
+  // Existing scenarios explicitly exercise completed records. Active-shoe
+  // scenarios below keep the actual default form state and default record tab.
+  if (settings.lifecycle !== "active") {
+    elements.lifecycle.value = "retired";
+    await elements.lifecycle.emit("change");
+    await elements["record-tab-retired"].emit("click");
+  }
   return { elements, storage, sent, requests, warnings };
+}
+
+function recordItems(elements) {
+  return elements["records-body"].children.filter((entry) => entry.tagName === "DETAILS")
+    .flatMap((entry) => entry.children[1].children.map((card) => {
+      const pair = card.children.find((child) => child.className === "shoe-tool__card-pair");
+      const footer = card.children.find((child) => child.className === "shoe-tool__card-footer");
+      return {
+      entry, card, manufacturer: entry.children[0].children[0], model: entry.children[0].children[1],
+      distance: card.children[1].children[0], pairLabel: pair.children[1],
+      status: footer.children[0], meter: card.children.find((child) => child.className.startsWith("shoe-tool__lifespan")),
+      edit: footer.children[1].children[0], remove: footer.children[1].children[1]
+    }; }));
+}
+
+function statItems(elements, id = "personal-stats-body") {
+  return elements[id].children.filter((entry) => entry.tagName === "DETAILS").map((entry) => {
+    const card = entry.children[1].children[0];
+    return { entry, card, manufacturer: entry.children[0].children[0], model: entry.children[0].children[1],
+      values: card.children[1].children.map((row) => row.children[1]) };
+  });
+}
+
+function getEditor(elements) {
+  const form = recordItems(elements).flatMap((item) => item.card.children)
+    .find((child) => child.className === "shoe-tool__record-editor");
+  if (!form) return null;
+  const fields = Object.fromEntries(form.children.filter((child) => child.tagName === "LABEL")
+    .map((label) => [label.children[1].name, label.children[1]]));
+  return { ...fields, form, status: form.children.find((child) => child.getAttribute("role") === "status"),
+    save: form.children.at(-1).children[0], cancel: form.children.at(-1).children[1] };
 }
 
 const legacy = { id: "7529e394-f7f0-4d81-9ee3-3ce9ec04d675", shoeName: "Nike Pegasus 41", distance: 500, shareStatus: "private" };
@@ -104,9 +154,9 @@ const app = await startApp([legacy, { ...legacy, id: "old-unknown", shoeName: "�
   { ...legacy, id: "old-adidas", shoeName: "adidas ADIZERO EVO SL" }]);
 const e = app.elements;
 assert.equal(e["shoe-name"].disabled, true);
-assert.equal(e["records-body"].children[0].children[0].textContent, "NIKE");
-assert.equal(e["records-body"].children[0].children[1].textContent, "Pegasus 41");
-assert.equal(e["records-body"].children[1].children[1].textContent, "旧シューズ");
+assert.equal(recordItems(e)[0].manufacturer.textContent, "NIKE");
+assert.equal(recordItems(e)[0].model.textContent, "Pegasus 41");
+assert.equal(recordItems(e)[1].model.textContent, "旧シューズ");
 
 e.manufacturer.value = "NIKE";
 await e.manufacturer.emit("change");
@@ -154,14 +204,14 @@ assert.equal(reloaded.sent[0].consent, true);
 assert.equal(JSON.parse(reloaded.storage.get("shoeLifespanRecordsV2"))[0].shareStatus, "shared");
 
 const retryApp = await startApp([{ ...legacy, shareStatus: "failed" }], true);
-await retryApp.elements["records-body"].children[0].children[4].children[0].children[0].emit("click");
+await recordItems(retryApp.elements)[0].status.children[0].emit("click");
 assert.equal(retryApp.sent[0].shoeName, "Nike Pegasus 41");
 assert.equal(retryApp.sent[0].manufacturer, undefined);
 assert.equal(retryApp.sent[0].requestId, legacy.id);
 
 const privateApp = await startApp([legacy], true);
 assert.equal(privateApp.sent.length, 0);
-assert.equal(privateApp.elements["records-body"].children[0].children[4].children[0].textContent, "提供なし");
+assert.equal(recordItems(privateApp.elements)[0].status.textContent, "提供なし");
 
 const failedApp = await startApp([], true, [], { submitFailure: true });
 failedApp.elements.manufacturer.value = "NIKE";
@@ -178,9 +228,9 @@ const communityApp = await startApp([], true, [{ shoe_name: "NIKE Community Mode
 communityApp.elements.manufacturer.value = "NIKE";
 await communityApp.elements.manufacturer.emit("change");
 assert.ok(communityApp.elements["shoe-name"].options.some((option) => option.value === "Community Model"));
-assert.equal(communityApp.elements["community-stats-body"].children[0].children[0].textContent, "NIKE");
-assert.equal(communityApp.elements["community-stats-body"].children[0].children[1].textContent, "Community Model");
-assert.equal(communityApp.elements["community-stats-body"].children[0].children[2].textContent, "1");
+assert.equal(statItems(communityApp.elements, "community-stats-body")[0].manufacturer.textContent, "NIKE");
+assert.equal(statItems(communityApp.elements, "community-stats-body")[0].model.textContent, "Community Model");
+assert.equal(statItems(communityApp.elements, "community-stats-body")[0].values[1].textContent, "1件");
 console.log("PASS: dependent dropdowns, brand change, manual entries, legacy records/retries, local persistence, reset, community choices and structured API submission");
 
 // A different browser with no personal records or published statistics still
@@ -198,7 +248,7 @@ assert.equal(sharedApp.elements["shoe-name"].options.filter((option) => option.v
 sharedApp.elements.manufacturer.value = "NIKE";
 await sharedApp.elements.manufacturer.emit("change");
 assert.equal(sharedApp.elements["shoe-name"].options.filter((option) => option.value.toLowerCase() === "pegasus 41").length, 1);
-assert.equal(sharedApp.elements["community-stats-body"].children[0].children[0].textContent, "登録されているシューズはまだありません");
+assert.equal(sharedApp.elements["community-stats-body"].children[0].textContent, "登録されているシューズはまだありません");
 
 const manyNames = Array.from({ length: 1001 }, (_, i) => ({ manufacturer: "Large Brand", model_name: `Model ${i}`, shoe_name: `Large Brand Model ${i}` }));
 const pagedApp = await startApp([], true, [], { catalog: manyNames });
@@ -289,10 +339,10 @@ const rankedStats = [
   ["BROOKS Ghost 17", 1], ["NIKE Vomero 18", 2], ["New Balance FuelCell Rebel v5", 10],
   ["HOKA Clifton 10", 15], ["adidas ADIZERO EVO SL", 20], ["ASICS NOVABLAST 5", 25], ["NIKE Pegasus 41", 30]
 ].map(([shoe_name, sample_count]) => ({ shoe_name, sample_count, average_km: 600, median_km: 600,
-  trimmed_average_km: 590, minimum_km: 400, maximum_km: 800 }));
+  minimum_km: 400, maximum_km: 800 }));
 const rankedApp = await startApp([], true, rankedStats, { statsPageSize: 3 });
 const ranked = rankedApp.elements;
-const resultModels = () => ranked["community-stats-body"].children.map((row) => row.children[1]?.textContent);
+const resultModels = () => statItems(ranked, "community-stats-body").map((row) => row.model.textContent);
 assert.equal(ranked["community-stats-body"].children.length, 5);
 assert.deepEqual(resultModels(), ["Pegasus 41", "NOVABLAST 5", "ADIZERO EVO SL", "Clifton 10", "FuelCell Rebel v5"]);
 assert.equal(ranked["community-search-controls"].hidden, true);
@@ -302,7 +352,7 @@ assert.ok(rankedApp.requests.some((url) => url.includes("shoe_lifespan_stats") &
 await ranked["community-tab-search"].emit("click");
 assert.equal(ranked["community-search-controls"].hidden, false);
 assert.equal(ranked["community-stats-panel"].getAttribute("aria-labelledby"), "community-tab-search");
-assert.equal(ranked["community-stats-body"].children[0].children[0].textContent, "メーカー名またはシューズ名を入力してください。");
+assert.equal(ranked["community-stats-body"].children[0].textContent, "メーカーを選ぶか、メーカー名・シューズ名を入力してください。");
 ranked["community-search"].value = "ナイキ";
 await ranked["community-search"].emit("input");
 assert.deepEqual(resultModels(), ["Pegasus 41", "Vomero 18"]);
@@ -327,32 +377,34 @@ await ranked["community-tab-top"].emit("keydown", { key: "End" });
 assert.equal(ranked["community-tab-search"].getAttribute("aria-selected"), "true");
 ranked["community-search"].value = "見つからないシューズ";
 await ranked["community-search"].emit("input");
-assert.equal(ranked["community-stats-body"].children[0].children[0].textContent, "一致するシューズはありません。");
-assert.equal(ranked["community-status"].textContent, "0種類が見つかりました。");
+assert.equal(ranked["community-stats-body"].children[0].textContent, "一致するシューズはありません。");
+assert.equal(ranked["community-status"].textContent, "0種類の候補が見つかりました。");
 ranked["community-search"].value = "";
 await ranked["community-search"].emit("input");
-assert.equal(ranked["community-stats-body"].children[0].children[0].textContent, "メーカー名またはシューズ名を入力してください。");
+assert.equal(ranked["community-stats-body"].children[0].textContent, "メーカーを選ぶか、メーカー名・シューズ名を入力してください。");
 
 const allStats = Array.from({ length: 1001 }, (_, i) => ({ ...rankedStats[0], shoe_name: `Large Brand Model ${i}`, sample_count: i + 1 }));
 const allStatsApp = await startApp([], true, allStats);
-assert.equal(allStatsApp.elements["community-stats-body"].children[0].children[1].textContent, "Large Brand Model 1000");
+assert.equal(statItems(allStatsApp.elements, "community-stats-body")[0].model.textContent, "Large Brand Model 1000");
 assert.ok(allStatsApp.requests.some((url) => url.includes("shoe_lifespan_stats") && url.includes("offset=1000")));
 await allStatsApp.elements["community-tab-search"].emit("click");
 allStatsApp.elements["community-search"].value = "Model 1000";
 await allStatsApp.elements["community-search"].emit("input");
 assert.equal(allStatsApp.elements["community-stats-body"].children.length, 1);
-assert.equal(allStatsApp.elements["community-stats-body"].children[0].children[1].textContent, "Large Brand Model 1000");
+assert.equal(statItems(allStatsApp.elements, "community-stats-body")[0].model.textContent, "Large Brand Model 1000");
 
 const statsErrorApp = await startApp([], true, [], { statsFailure: true });
 await statsErrorApp.elements["community-tab-search"].emit("click");
 statsErrorApp.elements["community-search"].value = "NIKE";
 await statsErrorApp.elements["community-search"].emit("input");
-assert.ok(statsErrorApp.elements["community-status"].textContent.includes("統計を取得できませんでした"));
-console.log("PASS: top five by registration count, all-model search, Japanese aliases, preserved query, keyboard tabs, >1000 statistics, smaller server page caps, empty results and API failure");
+assert.ok(statsErrorApp.elements["community-status"].textContent.includes("データを取得できませんでした"));
+console.log("PASS: top five, all-model search, Japanese aliases, preserved query, keyboard tabs, >1000 statistics, smaller server page caps, empty results and API failure");
 
 const pairsApp = await startApp([], true);
 const pairs = pairsApp.elements;
 for (const [pairLabel, distance] of [["青", "600"], [" 白 ", "800"]]) {
+  pairs.lifecycle.value = "retired";
+  await pairs.lifecycle.emit("change");
   pairs.manufacturer.value = "NIKE";
   await pairs.manufacturer.emit("change");
   pairs["shoe-name"].value = "Pegasus 41";
@@ -370,13 +422,13 @@ for (const sent of pairsApp.sent) {
   assert.equal(sent.shoeName, "NIKE Pegasus 41");
   assert.equal(Object.hasOwn(sent, "pairLabel"), false);
 }
-assert.equal(pairs["records-body"].children[0].children[3].children[0].value, "白");
-assert.equal(pairs["records-body"].children[1].children[3].children[0].value, "青");
+assert.equal(recordItems(pairs)[0].pairLabel.value, "白");
+assert.equal(recordItems(pairs)[1].pairLabel.value, "青");
 assert.equal(pairs["personal-stats-body"].children.length, 1);
-assert.equal(pairs["personal-stats-body"].children[0].children[2].textContent, "2");
-assert.equal(pairs["personal-stats-body"].children[0].children[3].textContent, "700.0 km");
+assert.equal(statItems(pairs, "personal-stats-body")[0].values[1].textContent, "2件");
+assert.equal(statItems(pairs, "personal-stats-body")[0].values[2].textContent, "700.0 km");
 
-const blueLabel = pairs["records-body"].children[1].children[3].children[0];
+const blueLabel = recordItems(pairs)[1].pairLabel;
 blueLabel.value = "  練習用（青）  ";
 await blueLabel.emit("input");
 await blueLabel.emit("change");
@@ -387,16 +439,16 @@ assert.equal(savedPairs[1].shareStatus, "shared");
 assert.equal(pairsApp.sent.length, 2);
 
 const reloadedPairs = await startApp(savedPairs, true);
-assert.equal(reloadedPairs.elements["records-body"].children[1].children[3].children[0].value, "練習用(青)");
+assert.equal(recordItems(reloadedPairs.elements)[1].pairLabel.value, "練習用(青)");
 assert.equal(reloadedPairs.sent.length, 0);
-await reloadedPairs.elements["records-body"].children[0].children[5].children[0].emit("click");
+await recordItems(reloadedPairs.elements)[0].remove.emit("click");
 const remainingPairs = JSON.parse(reloadedPairs.storage.get("shoeLifespanRecordsV2"));
 assert.equal(remainingPairs.length, 1);
 assert.equal(remainingPairs[0].pairLabel, "練習用(青)");
 assert.equal(remainingPairs[0].distance, 600);
 
 const legacyLabelApp = await startApp([legacy], true);
-const legacyLabel = legacyLabelApp.elements["records-body"].children[0].children[3].children[0];
+const legacyLabel = recordItems(legacyLabelApp.elements)[0].pairLabel;
 assert.equal(legacyLabel.value, "");
 legacyLabel.value = "1足目";
 await legacyLabel.emit("input");
@@ -418,7 +470,7 @@ assert.equal(JSON.parse(pairsApp.storage.get("shoeLifespanRecordsV2")).length, 2
 assert.equal(pairs["form-status"].textContent, "識別名は40文字以内で入力してください。");
 
 const labelledRetryApp = await startApp([{ ...legacy, pairLabel: "白", shareStatus: "failed" }], true);
-await labelledRetryApp.elements["records-body"].children[0].children[4].children[0].children[0].emit("click");
+await recordItems(labelledRetryApp.elements)[0].status.children[0].emit("click");
 assert.equal(labelledRetryApp.sent[0].requestId, legacy.id);
 assert.equal(Object.hasOwn(labelledRetryApp.sent[0], "pairLabel"), false);
 assert.equal(JSON.parse(labelledRetryApp.storage.get("shoeLifespanRecordsV2"))[0].pairLabel, "白");
@@ -427,15 +479,13 @@ console.log("PASS: separate pairs of one model, optional local labels, inline au
 const editableRecord = { ...legacy, shareStatus: "shared", pairLabel: "1足目", createdAt: "2026-11-01T00:00:00.000Z" };
 const editApp = await startApp([editableRecord], true);
 const edit = editApp.elements;
-await edit["records-body"].children[0].children[5].children[1].emit("click");
-assert.equal(edit["record-heading"].textContent, "シューズの記録を編集");
-assert.equal(edit["cancel-edit"].hidden, false);
-assert.equal(edit.manufacturer.value, "NIKE");
-assert.equal(edit["shoe-name"].value, "Pegasus 41");
-assert.equal(edit.distance.value, "500");
-assert.equal(edit["pair-label"].value, "1足目");
-edit.distance.value = "700";
-await edit["record-form"].emit("submit");
+await recordItems(edit)[0].edit.emit("click");
+assert.equal(getEditor(edit).manufacturer.value, "NIKE");
+assert.equal(getEditor(edit).modelName.value, "Pegasus 41");
+assert.equal(getEditor(edit).distance.value, "500");
+assert.equal(getEditor(edit).pairLabel.value, "1足目");
+getEditor(edit).distance.value = "700";
+await getEditor(edit).form.emit("submit");
 let edited = JSON.parse(editApp.storage.get("shoeLifespanRecordsV2"));
 assert.equal(edited.length, 1);
 assert.equal(edited[0].id, editableRecord.id);
@@ -446,16 +496,16 @@ assert.equal(editApp.sent[0].action, "save");
 assert.equal(editApp.sent[0].requestId, editableRecord.id);
 assert.equal(editApp.sent[0].shoeName, editableRecord.shoeName);
 assert.equal(editApp.sent[0].manufacturer, undefined);
-assert.equal(edit["cancel-edit"].hidden, true);
-assert.equal(edit["personal-stats-body"].children[0].children[3].textContent, "700.0 km");
+assert.equal(getEditor(edit), null);
+assert.equal(statItems(edit, "personal-stats-body")[0].values[2].textContent, "700.0 km");
 
-await edit["records-body"].children[0].children[5].children[1].emit("click");
-edit.manufacturer.value = "adidas";
-await edit.manufacturer.emit("change");
-edit["shoe-name"].value = "ADIZERO EVO SL";
-edit.distance.value = "900";
-edit["pair-label"].value = "白";
-await edit["record-form"].emit("submit");
+await recordItems(edit)[0].edit.emit("click");
+getEditor(edit).manufacturer.value = "adidas";
+await getEditor(edit).manufacturer.emit("change");
+getEditor(edit).modelName.value = "ADIZERO EVO SL";
+getEditor(edit).distance.value = "900";
+getEditor(edit).pairLabel.value = "白";
+await getEditor(edit).form.emit("submit");
 edited = JSON.parse(editApp.storage.get("shoeLifespanRecordsV2"));
 assert.equal(edited.length, 1);
 assert.equal(edited[0].id, editableRecord.id);
@@ -465,23 +515,23 @@ assert.equal(editApp.sent[1].modelName, "ADIZERO EVO SL");
 assert.equal(editApp.sent[1].action, "save");
 assert.equal(editApp.sent[1].requestId, editableRecord.id);
 assert.equal(Object.hasOwn(editApp.sent[1], "pairLabel"), false);
-assert.equal(edit["personal-stats-body"].children[0].children[0].textContent, "adidas");
+assert.equal(statItems(edit, "personal-stats-body")[0].manufacturer.textContent, "adidas");
 
-await edit["records-body"].children[0].children[5].children[1].emit("click");
-edit.distance.value = "950";
-await edit["cancel-edit"].emit("click");
+await recordItems(edit)[0].edit.emit("click");
+getEditor(edit).distance.value = "950";
+await getEditor(edit).cancel.emit("click");
 assert.equal(JSON.parse(editApp.storage.get("shoeLifespanRecordsV2"))[0].distance, 900);
 assert.equal(editApp.sent.length, 2);
-await edit["records-body"].children[0].children[5].children[1].emit("click");
-edit["pair-label"].value = "レース用";
-await edit["record-form"].emit("submit");
+await recordItems(edit)[0].edit.emit("click");
+getEditor(edit).pairLabel.value = "レース用";
+await getEditor(edit).form.emit("submit");
 assert.equal(JSON.parse(editApp.storage.get("shoeLifespanRecordsV2"))[0].pairLabel, "レース用");
 assert.equal(editApp.sent.length, 2);
 
 const editFailedApp = await startApp([editableRecord], true, [], { submitFailure: true });
-await editFailedApp.elements["records-body"].children[0].children[5].children[1].emit("click");
-editFailedApp.elements.distance.value = "850";
-await editFailedApp.elements["record-form"].emit("submit");
+await recordItems(editFailedApp.elements)[0].edit.emit("click");
+getEditor(editFailedApp.elements).distance.value = "850";
+await getEditor(editFailedApp.elements).form.emit("submit");
 const pending = JSON.parse(editFailedApp.storage.get("shoeLifespanRecordsV2"));
 assert.equal(pending.length, 1);
 assert.equal(pending[0].id, editableRecord.id);
@@ -489,7 +539,7 @@ assert.equal(pending[0].distance, 850);
 assert.equal(pending[0].shareStatus, "failed");
 assert.equal(pending[0].pendingUpdate, true);
 const resumedEdit = await startApp(pending, true);
-await resumedEdit.elements["records-body"].children[0].children[4].children[0].children[0].emit("click");
+await recordItems(resumedEdit.elements)[0].status.children[0].emit("click");
 assert.equal(resumedEdit.sent[0].action, "save");
 assert.equal(resumedEdit.sent[0].requestId, editableRecord.id);
 assert.equal(resumedEdit.sent[0].distanceKm, 850);
@@ -497,24 +547,440 @@ assert.equal(JSON.parse(resumedEdit.storage.get("shoeLifespanRecordsV2"))[0].sha
 assert.equal(JSON.parse(resumedEdit.storage.get("shoeLifespanRecordsV2"))[0].pendingUpdate, false);
 
 const unknownEditApp = await startApp([{ ...legacy, shoeName: "旧シューズ" }], true);
-await unknownEditApp.elements["records-body"].children[0].children[5].children[1].emit("click");
-assert.equal(unknownEditApp.elements.manufacturer.value, "__legacy__");
-assert.equal(unknownEditApp.elements["shoe-name"].value, "旧シューズ");
-unknownEditApp.elements.distance.value = "800";
-await unknownEditApp.elements["record-form"].emit("submit");
+await recordItems(unknownEditApp.elements)[0].edit.emit("click");
+assert.equal(getEditor(unknownEditApp.elements).manufacturer.value, "");
+assert.equal(getEditor(unknownEditApp.elements).modelName.value, "旧シューズ");
+getEditor(unknownEditApp.elements).distance.value = "800";
+await getEditor(unknownEditApp.elements).form.emit("submit");
 const savedUnknown = JSON.parse(unknownEditApp.storage.get("shoeLifespanRecordsV2"))[0];
 assert.equal(savedUnknown.shoeName, "旧シューズ");
 assert.equal(savedUnknown.distance, 800);
 assert.equal(savedUnknown.shareStatus, "private");
 assert.equal(unknownEditApp.sent.length, 0);
 
-await edit["records-body"].children[0].children[5].children[1].emit("click");
-edit.distance.value = "3";
-await edit["record-form"].emit("submit");
-assert.equal(edit["cancel-edit"].hidden, false);
+await recordItems(edit)[0].edit.emit("click");
+getEditor(edit).distance.value = "3";
+await getEditor(edit).form.emit("submit");
+assert.ok(getEditor(edit));
 assert.equal(JSON.parse(editApp.storage.get("shoeLifespanRecordsV2"))[0].distance, 900);
 assert.equal(editApp.sent.length, 2);
-await edit["records-body"].children[0].children[5].children[0].emit("click");
-assert.equal(edit["cancel-edit"].hidden, true);
+await recordItems(edit)[0].remove.emit("click");
+assert.equal(getEditor(edit), null);
 assert.equal(edit["submit-record"].textContent, "記録を追加");
 console.log("PASS: edit/save/cancel, stable record IDs, model changes, label-only edits without network, pending edits and retry after reload, legacy records, private-record privacy, validation and deleting an edited record");
+
+// Editing stays in the individual record; a separate registration draft is untouched.
+const inlineApp = await startApp([editableRecord], true);
+const inline = inlineApp.elements;
+inline.manufacturer.value = "__custom__";
+await inline.manufacturer.emit("change");
+inline["custom-manufacturer"].value = "My New Brand";
+await inline["custom-manufacturer"].emit("input");
+inline["shoe-name"].value = "__custom__";
+await inline["shoe-name"].emit("change");
+inline["custom-shoe-name"].value = "Future Runner";
+inline.distance.value = "123";
+inline["pair-label"].value = "登録途中";
+inline.lifecycle.value = "active";
+await inline.lifecycle.emit("change");
+inline["form-status"].textContent = "新規登録フォームのメッセージ";
+const registrationSnapshot = () => ["manufacturer", "custom-manufacturer", "shoe-name", "custom-shoe-name", "distance", "pair-label", "lifecycle"]
+  .map((id) => inline[id].value);
+const registrationDraft = registrationSnapshot();
+await recordItems(inline)[0].edit.emit("click");
+assert.deepEqual(registrationSnapshot(), registrationDraft);
+assert.equal(recordItems(inline)[0].entry.open, true);
+assert.equal(recordItems(inline)[0].card.children.includes(getEditor(inline).form), true);
+getEditor(inline).distance.value = "3";
+await getEditor(inline).form.emit("submit");
+assert.ok(getEditor(inline).status.className.includes("is-error"));
+assert.ok(getEditor(inline).status.textContent.includes("10〜3000km"));
+assert.equal(inline["form-status"].textContent, "新規登録フォームのメッセージ");
+assert.deepEqual(registrationSnapshot(), registrationDraft);
+assert.equal(JSON.parse(inlineApp.storage.get("shoeLifespanRecordsV2"))[0].distance, 500);
+await getEditor(inline).cancel.emit("click");
+assert.equal(getEditor(inline), null);
+assert.equal(recordItems(inline)[0].edit.focused, true);
+assert.deepEqual(registrationSnapshot(), registrationDraft);
+await recordItems(inline)[0].edit.emit("click");
+assert.equal(getEditor(inline).distance.value, "500");
+getEditor(inline).distance.value = "640";
+await getEditor(inline).form.emit("submit");
+assert.equal(getEditor(inline), null);
+assert.equal(recordItems(inline)[0].distance.textContent, "640.0");
+assert.deepEqual(registrationSnapshot(), registrationDraft);
+assert.equal(inline["form-status"].textContent, "新規登録フォームのメッセージ");
+assert.ok(recordItems(inline)[0].card.children.some((child) => child.textContent === "記録と匿名統計を更新しました。"));
+assert.ok(recordItems(editFailedApp.elements)[0].card.children.some((child) => child.className === "shoe-tool__record-feedback is-error" && child.textContent.includes("ブラウザ内の記録は保存されています")));
+assert.equal(inline["submit-record"].textContent, "記録を追加");
+
+let releaseInlineStats;
+const inlineStatsGate = new Promise((resolve) => { releaseInlineStats = resolve; });
+const delayedInlineApp = await startApp([{ ...editableRecord, lifecycle: "active" }], true, [], { lifecycle: "active", statsGate: inlineStatsGate });
+await recordItems(delayedInlineApp.elements)[0].edit.emit("click");
+getEditor(delayedInlineApp.elements).distance.value = "321";
+await getEditor(delayedInlineApp.elements).distance.emit("input");
+getEditor(delayedInlineApp.elements).pairLabel.value = "未保存の識別名";
+await getEditor(delayedInlineApp.elements).pairLabel.emit("input");
+releaseInlineStats();
+await new Promise((resolve) => setImmediate(resolve));
+assert.equal(getEditor(delayedInlineApp.elements).distance.value, "321");
+assert.equal(getEditor(delayedInlineApp.elements).pairLabel.value, "未保存の識別名");
+assert.equal(recordItems(delayedInlineApp.elements)[0].entry.open, true);
+await getEditor(delayedInlineApp.elements).cancel.emit("click");
+assert.equal(recordItems(delayedInlineApp.elements)[0].distance.textContent, "500.0");
+assert.equal(delayedInlineApp.sent.length, 0);
+console.log("PASS: editing within the record card, isolated registration drafts, inline validation/success/failure, cancel focus, and unsaved edits retained while statistics load");
+
+const mobileRecords = [
+  { ...editableRecord, id: "41a15e30-3a5e-4d62-846f-cf462bca927d", distance: 600, pairLabel: "青" },
+  { ...editableRecord, id: "af9d8886-b2f5-4141-b884-0e1e6198aa4e", distance: 800, pairLabel: "白" },
+  { ...editableRecord, id: "98e625e4-64dc-4c34-bc9b-4709d9388b30", shoeName: "adidas ADIZERO TAKUMI SEN 11", distance: 800 }
+];
+const accordionApp = await startApp(mobileRecords, true, rankedStats, { mobile: true });
+const accordion = accordionApp.elements;
+assert.equal(accordion["personal-records-count"].textContent, "3件");
+assert.equal(accordion["personal-stats-count"].textContent, "2種類");
+assert.equal(accordion["records-body"].children.length, 2);
+assert.equal(recordItems(accordion).length, 3);
+assert.equal(accordion["records-body"].children[0].children[1].children.length, 2);
+for (const id of ["records-body", "personal-stats-body", "community-stats-body"]) {
+  for (const entry of accordion[id].children) {
+    assert.equal(entry.tagName, "DETAILS");
+    assert.equal(entry.open, false);
+    const summary = entry.children[0];
+    assert.equal(summary.tagName, "SUMMARY");
+    assert.equal(summary.children.length, id === "community-stats-body" ? 3 : 2);
+    assert.ok(summary.children.every((node) => node.tagName === "SPAN"));
+    assert.equal(entry.children[1].children[0].tagName, "ARTICLE");
+  }
+}
+assert.equal(recordItems(accordion)[0].manufacturer.textContent, "NIKE");
+assert.equal(recordItems(accordion)[0].model.textContent, "Pegasus 41");
+assert.equal(recordItems(accordion)[0].distance.textContent, "600.0");
+assert.equal(recordItems(accordion)[0].pairLabel.value, "青");
+assert.equal(recordItems(accordion)[1].pairLabel.value, "白");
+const nike = statItems(accordion).find((item) => item.model.textContent === "Pegasus 41");
+assert.equal(nike.values[1].textContent, "2件");
+assert.equal(nike.values[2].textContent, "700.0 km");
+assert.equal(nike.values[3].textContent, "700.0 km");
+const publicPegasus = statItems(accordion, "community-stats-body").find((item) => item.model.textContent === "Pegasus 41");
+assert.equal(publicPegasus.values[1].textContent, "30件");
+assert.equal(publicPegasus.values[4].textContent, "400.0 km〜800.0 km");
+assert.deepEqual(publicPegasus.card.children[1].children.map((row) => row.children[0].textContent),
+  ["メーカー", "件数", "平均", "中央値", "観測範囲"]);
+assert.ok(accordionApp.requests.filter((url) => url.includes("shoe_lifespan_stats"))
+  .every((url) => !url.includes("trimmed_average_km")));
+assert.ok(!html.includes("補正平均"));
+
+const firstEntry = recordItems(accordion)[0].entry;
+firstEntry.open = true;
+await firstEntry.emit("toggle");
+recordItems(accordion)[0].pairLabel.value = "青・練習用";
+await recordItems(accordion)[0].pairLabel.emit("input");
+await recordItems(accordion)[0].edit.emit("click");
+assert.equal(getEditor(accordion).pairLabel.value, "青・練習用");
+assert.equal(recordItems(accordion)[0].entry.open, true);
+await getEditor(accordion).cancel.emit("click");
+assert.equal(recordItems(accordion)[0].entry.open, true);
+await recordItems(accordion)[0].edit.emit("click");
+getEditor(accordion).distance.value = "750";
+await getEditor(accordion).form.emit("submit");
+assert.equal(accordionApp.sent[0].action, "save");
+assert.equal(accordionApp.sent[0].requestId, mobileRecords[0].id);
+assert.equal(recordItems(accordion)[0].distance.textContent, "750.0");
+assert.equal(recordItems(accordion)[0].entry.open, true);
+await recordItems(accordion)[1].remove.emit("click");
+assert.equal(recordItems(accordion).length, 2);
+assert.equal(accordion["personal-records-count"].textContent, "2件");
+assert.equal(accordion["records-body"].children.length, 2);
+
+const currentPublicPegasus = statItems(accordion, "community-stats-body").find((item) => item.model.textContent === "Pegasus 41");
+currentPublicPegasus.entry.open = true;
+await currentPublicPegasus.entry.emit("toggle");
+await accordion["community-tab-search"].emit("click");
+accordion["community-search"].value = "NIKE";
+await accordion["community-search"].emit("input");
+let foundPublic = statItems(accordion, "community-stats-body").find((item) => item.model.textContent === "Pegasus 41");
+assert.equal(foundPublic.entry.open, true);
+foundPublic.entry.open = false;
+await foundPublic.entry.emit("toggle");
+accordion["community-search"].value = "HOKA";
+await accordion["community-search"].emit("input");
+accordion["community-search"].value = "NIKE";
+await accordion["community-search"].emit("input");
+foundPublic = statItems(accordion, "community-stats-body").find((item) => item.model.textContent === "Pegasus 41");
+assert.equal(foundPublic.entry.open, false);
+
+const retryCards = await startApp([{ ...editableRecord, shareStatus: "failed" }], true);
+await recordItems(retryCards.elements)[0].status.children[0].emit("click");
+assert.equal(retryCards.sent[0].requestId, editableRecord.id);
+assert.equal(recordItems(retryCards.elements)[0].status.textContent, "提供済み");
+const emptyCards = await startApp([], false);
+assert.equal(emptyCards.elements["records-body"].children[0].textContent, "使い終えた記録はまだありません。");
+assert.equal(emptyCards.elements["personal-stats-body"].children[0].textContent, "集計対象がありません。");
+assert.ok(!html.includes("<table"));
+console.log("PASS: accordion lists and ranking, grouped pairs, record/statistic cards, preserved open state, search, editing, deletion, retry and empty states");
+
+const referenceStat = { shoe_name: "NIKE Pegasus 41", sample_count: 3, average_km: 1000,
+  median_km: 1000, minimum_km: 800, maximum_km: 1200 };
+const currentApp = await startApp([], true, [referenceStat], { lifecycle: "active" });
+const current = currentApp.elements;
+assert.match(html, /<select id="lifecycle"[^>]*>\s*<option value="active">使用中<\/option>/);
+assert.equal(current.lifecycle.value, "active");
+assert.equal(current.distance.min, "0");
+current.manufacturer.value = "NIKE";
+await current.manufacturer.emit("change");
+current["shoe-name"].value = "Pegasus 41";
+current.distance.value = "0";
+current["pair-label"].value = "青";
+await current["record-form"].emit("submit");
+let currentSaved = JSON.parse(currentApp.storage.get("shoeLifespanRecordsV2"));
+const activeId = currentSaved[0].id;
+assert.equal(currentSaved[0].lifecycle, "active");
+assert.equal(currentSaved[0].shareStatus, "private");
+assert.equal(currentSaved[0].distance, 0);
+assert.equal(currentApp.sent.length, 0);
+assert.equal(currentApp.storage.has("shoeLifespanClientIdV1"), false);
+assert.equal(recordItems(current)[0].status.textContent, "使用中");
+assert.equal(recordItems(current)[0].meter.children[0].getAttribute("role"), "meter");
+assert.equal(recordItems(current)[0].meter.children[0].children[0].style.width, "0%");
+assert.equal(statItems(current).length, 0);
+
+await recordItems(current)[0].edit.emit("click");
+getEditor(current).distance.value = "500";
+await getEditor(current).form.emit("submit");
+assert.equal(currentApp.sent.length, 0);
+let gauge = recordItems(current)[0].meter;
+assert.equal(gauge.children[0].children[0].style.width, "50%");
+assert.equal(gauge.children[0].getAttribute("aria-valuenow"), "50");
+assert.equal(gauge.children[1].children[0].textContent, "平均の50%");
+assert.ok(gauge.children[1].children[1].textContent.includes("1000.0 km（3件）"));
+assert.equal(gauge.children[2].textContent, "平均まであと500.0 km");
+assert.equal(JSON.parse(currentApp.storage.get("shoeLifespanRecordsV2"))[0].id, activeId);
+
+current.manufacturer.value = "NIKE";
+await current.manufacturer.emit("change");
+current["shoe-name"].value = "Pegasus 41";
+current.distance.value = "1250";
+current["pair-label"].value = "白";
+await current["record-form"].emit("submit");
+assert.equal(recordItems(current).length, 2);
+assert.equal(current["records-body"].children.length, 1);
+gauge = recordItems(current)[0].meter;
+assert.equal(gauge.children[0].children[0].style.width, "100%");
+assert.equal(gauge.children[1].children[0].textContent, "平均の125%");
+assert.ok(gauge.children[0].getAttribute("aria-valuetext").includes("125%"));
+assert.equal(gauge.children[2].textContent, "平均を250.0 km上回っています");
+assert.equal(currentApp.sent.length, 0);
+assert.equal(statItems(current).length, 0);
+
+await recordItems(current)[1].edit.emit("click");
+getEditor(current).lifecycle.value = "retired";
+await getEditor(current).lifecycle.emit("change");
+assert.equal(getEditor(current).distance.min, "10");
+getEditor(current).distance.value = "800";
+await getEditor(current).form.emit("submit");
+assert.equal(currentApp.sent.length, 1);
+assert.equal(currentApp.sent[0].requestId, activeId);
+assert.equal(currentApp.sent[0].distanceKm, 800);
+assert.equal(currentApp.sent[0].action, undefined);
+assert.equal(recordItems(current).length, 1);
+assert.equal(recordItems(current)[0].meter, undefined);
+assert.equal(recordItems(current)[0].pairLabel.value, "青");
+assert.equal(statItems(current)[0].values[1].textContent, "1件");
+assert.equal(statItems(current)[0].values[2].textContent, "800.0 km");
+await recordItems(current)[0].edit.emit("click");
+assert.equal(getEditor(current).lifecycle.disabled, true);
+getEditor(current).distance.value = "900";
+await getEditor(current).form.emit("submit");
+assert.equal(currentApp.sent[1].action, "save");
+assert.equal(currentApp.sent[1].requestId, activeId);
+await current["record-tab-active"].emit("click");
+assert.equal(recordItems(current).length, 1);
+assert.equal(recordItems(current)[0].pairLabel.value, "白");
+currentSaved = JSON.parse(currentApp.storage.get("shoeLifespanRecordsV2"));
+const reopenedActive = await startApp(currentSaved, true, [referenceStat], { lifecycle: "active" });
+assert.equal(recordItems(reopenedActive.elements).length, 1);
+assert.equal(reopenedActive.sent.length, 0);
+assert.equal(recordItems(reopenedActive.elements)[0].meter.children[1].children[0].textContent, "平均の125%");
+
+const activeFixture = { ...editableRecord, lifecycle: "active", shareStatus: "private", distance: 500 };
+const missingMean = await startApp([activeFixture], true, [{ ...referenceStat, average_km: 0 }], { lifecycle: "active" });
+gauge = recordItems(missingMean.elements)[0].meter;
+assert.equal(gauge.children[0].getAttribute("role"), null);
+assert.equal(gauge.children[1].textContent, "平均寿命のデータがまだありません。");
+const versionMismatch = await startApp([{ ...activeFixture, shoeName: "NIKE Vaporfly 3" }], true,
+  [{ ...referenceStat, shoe_name: "NIKE Vaporfly 4" }], { lifecycle: "active" });
+assert.equal(recordItems(versionMismatch.elements)[0].meter.children[0].getAttribute("role"), null);
+const japaneseMean = await startApp([{ ...activeFixture, shoeName: "NIKE ペガサス４１" }], true,
+  [referenceStat], { lifecycle: "active" });
+assert.equal(recordItems(japaneseMean.elements)[0].meter.children[1].children[0].textContent, "平均の50%");
+
+let finishStatistics;
+const delayedStatistics = new Promise((resolve) => { finishStatistics = resolve; });
+const loadingMean = await startApp([activeFixture], true, [referenceStat], { lifecycle: "active", statsGate: delayedStatistics });
+assert.equal(recordItems(loadingMean.elements)[0].meter.children[1].textContent, "平均寿命を読み込んでいます…");
+recordItems(loadingMean.elements)[0].entry.open = true;
+await recordItems(loadingMean.elements)[0].entry.emit("toggle");
+finishStatistics();
+await new Promise((resolve) => setImmediate(resolve));
+assert.equal(recordItems(loadingMean.elements)[0].meter.children[1].children[0].textContent, "平均の50%");
+assert.equal(recordItems(loadingMean.elements)[0].entry.open, true);
+const unavailableMean = await startApp([activeFixture], true, [], { lifecycle: "active", statsFailure: true });
+assert.ok(recordItems(unavailableMean.elements)[0].meter.children[1].textContent.includes("取得できませんでした"));
+
+const oldHistory = await startApp([legacy], true, [], { lifecycle: "active" });
+assert.equal(recordItems(oldHistory.elements).length, 0);
+assert.equal(statItems(oldHistory.elements).length, 1);
+await oldHistory.elements["record-tab-retired"].emit("click");
+assert.equal(recordItems(oldHistory.elements)[0].model.textContent, "Pegasus 41");
+assert.equal(oldHistory.sent.length, 0);
+const invalidCurrent = await startApp([], true, [], { lifecycle: "active" });
+invalidCurrent.elements.manufacturer.value = "NIKE";
+await invalidCurrent.elements.manufacturer.emit("change");
+invalidCurrent.elements["shoe-name"].value = "Pegasus 41";
+for (const value of ["", "-1"]) {
+  invalidCurrent.elements.distance.value = value;
+  await invalidCurrent.elements["record-form"].emit("submit");
+  assert.equal(recordItems(invalidCurrent.elements).length, 0);
+}
+invalidCurrent.elements.lifecycle.value = "retired";
+await invalidCurrent.elements.lifecycle.emit("change");
+invalidCurrent.elements.distance.value = "0";
+await invalidCurrent.elements["record-form"].emit("submit");
+assert.equal(invalidCurrent.sent.length, 0);
+assert.equal(recordItems(invalidCurrent.elements).length, 0);
+console.log("PASS: active shoes remain local, mean lifespan meter at zero/below/above average, per-pair tracking, retirement and idempotent edits, history migration, alias matching, generation isolation, loading/error states and distance validation");
+
+const exactlyMean = await startApp([{ ...activeFixture, distance: 1000 }], true, [referenceStat], { lifecycle: "active" });
+assert.equal(recordItems(exactlyMean.elements)[0].meter.children[1].children[0].textContent, "平均の100%");
+assert.equal(recordItems(exactlyMean.elements)[0].meter.children[2].textContent, "平均と同じ距離です。");
+const outsideTopFive = await startApp([activeFixture], true,
+  [...rankedStats.filter((stat) => stat.shoe_name !== referenceStat.shoe_name).map((stat) => ({ ...stat, average_km: 1200 })), { ...referenceStat, sample_count: 1 }],
+  { lifecycle: "active" });
+assert.ok(!statItems(outsideTopFive.elements, "community-stats-body").some((stat) => stat.model.textContent === "Pegasus 41"));
+assert.equal(recordItems(outsideTopFive.elements)[0].meter.children[1].children[0].textContent, "平均の50%");
+const failedRetirement = await startApp([activeFixture], true, [referenceStat], { lifecycle: "active", submitFailure: true });
+await recordItems(failedRetirement.elements)[0].edit.emit("click");
+getEditor(failedRetirement.elements).lifecycle.value = "retired";
+await getEditor(failedRetirement.elements).lifecycle.emit("change");
+getEditor(failedRetirement.elements).distance.value = "700";
+await getEditor(failedRetirement.elements).form.emit("submit");
+const pendingRetirement = JSON.parse(failedRetirement.storage.get("shoeLifespanRecordsV2"));
+assert.equal(pendingRetirement[0].lifecycle, "retired");
+assert.equal(pendingRetirement[0].shareStatus, "failed");
+const resumeRetirement = await startApp(pendingRetirement, true);
+await recordItems(resumeRetirement.elements)[0].status.children[0].emit("click");
+assert.equal(resumeRetirement.sent[0].requestId, activeFixture.id);
+assert.equal(resumeRetirement.sent[0].action, undefined);
+assert.equal(JSON.parse(resumeRetirement.storage.get("shoeLifespanRecordsV2")).length, 1);
+console.log("PASS: exact mean, lifespan lookup beyond the visible top five and retry of a failed retirement after reload");
+
+const lifespanRanking = [
+  { ...referenceStat, shoe_name: "NIKE Vaporfly 3", average_km: 650, sample_count: 99 },
+  { ...referenceStat, shoe_name: "ASICS NOVABLAST 5", average_km: 720, sample_count: 20 },
+  { ...referenceStat, shoe_name: "NIKE Pegasus 41", average_km: 780, sample_count: 1 },
+  { ...referenceStat, shoe_name: "HOKA Rincon 4", average_km: 820, sample_count: 3 }
+];
+const graphApp = await startApp([], true, lifespanRanking);
+const graph = graphApp.elements;
+let graphRows = statItems(graph, "community-stats-body");
+assert.deepEqual(graphRows.map((row) => row.model.textContent), ["Rincon 4", "Pegasus 41", "NOVABLAST 5", "Vaporfly 3"]);
+assert.equal(graph["community-ranking-scale"].hidden, false);
+assert.equal(graph["community-ranking-maximum"].textContent, "820.0 km");
+assert.ok(graph["community-status"].textContent.includes("平均寿命が長い上位4種類"));
+const graphAverages = [820, 780, 720, 650];
+graphRows.forEach((row, index) => {
+  const chart = row.entry.children[0].children[2];
+  assert.equal(chart.children[0].textContent, `${index + 1}位`);
+  assert.equal(chart.children[1].getAttribute("aria-hidden"), "true");
+  assert.ok(Math.abs(parseFloat(chart.children[1].children[0].style.width) - graphAverages[index] / 820 * 100) < 0.000001);
+  assert.equal(chart.children[2].children[0].textContent, `${graphAverages[index].toFixed(1)} km`);
+  assert.equal(row.entry.open, false);
+});
+assert.equal(graphRows[3].entry.children[0].children[2].children[2].children[1].textContent, "99件");
+graphRows[0].entry.open = true;
+await graphRows[0].entry.emit("toggle");
+await graph["community-tab-search"].emit("click");
+assert.equal(graph["community-ranking-scale"].hidden, true);
+graph["community-search"].value = "HOKA";
+await graph["community-search"].emit("input");
+assert.equal(statItems(graph, "community-stats-body")[0].entry.children[0].children.length, 2);
+assert.equal(statItems(graph, "community-stats-body")[0].entry.open, true);
+await graph["community-tab-top"].emit("click");
+assert.equal(statItems(graph, "community-stats-body")[0].entry.open, true);
+assert.equal(graph["community-ranking-scale"].hidden, false);
+const rankingTies = await startApp([], true, [
+  { ...referenceStat, shoe_name: "NIKE Pegasus 41", average_km: 780, sample_count: 1 },
+  { ...referenceStat, shoe_name: "ASICS NOVABLAST 5", average_km: 780, sample_count: 3 },
+  { ...referenceStat, shoe_name: "Bad Zero", average_km: 0 },
+  { ...referenceStat, shoe_name: "Bad Missing", average_km: null },
+  { ...referenceStat, shoe_name: "Bad Number", average_km: "invalid" }
+]);
+assert.deepEqual(statItems(rankingTies.elements, "community-stats-body").map((row) => row.model.textContent), ["NOVABLAST 5", "Pegasus 41"]);
+assert.equal(rankingTies.elements["community-ranking-maximum"].textContent, "780.0 km");
+console.log("PASS: lifespan-ranked bars, common zero baseline and proportional lengths, visible distances/counts, ranking/search disclosure state, ties and invalid data");
+
+const makerSearchApp = await startApp([], true, rankedStats);
+const makerSearch = makerSearchApp.elements;
+await makerSearch["community-tab-search"].emit("click");
+const makerButton = (label) => makerSearch["community-manufacturers"].children.find((button) => button.textContent === label);
+assert.ok(makerButton("NIKE"));
+assert.ok(makerButton("ASICS"));
+assert.equal(makerButton("PUMA"), undefined);
+makerSearch["community-search"].value = "前の検索語";
+await makerSearch["community-search"].emit("input");
+const nikeMakerButton = makerButton("NIKE");
+await nikeMakerButton.emit("click");
+assert.equal(makerSearch["community-search"].value, "");
+assert.equal(nikeMakerButton.getAttribute("aria-pressed"), "true");
+assert.deepEqual(statItems(makerSearch, "community-stats-body").map((row) => row.model.textContent), ["Pegasus 41", "Vomero 18"]);
+assert.equal(makerSearch["community-status"].textContent, "2種類の候補が見つかりました。");
+statItems(makerSearch, "community-stats-body").forEach((row) => {
+  assert.equal(row.entry.children[0].children.length, 2);
+  assert.equal(row.entry.open, false);
+});
+makerSearch["community-search"].value = "ボメロ";
+await makerSearch["community-search"].emit("input");
+assert.equal(makerButton("NIKE"), nikeMakerButton);
+assert.deepEqual(statItems(makerSearch, "community-stats-body").map((row) => row.model.textContent), ["Vomero 18"]);
+makerSearch.manufacturer.value = "NIKE";
+await makerSearch.manufacturer.emit("change");
+makerSearch["shoe-name"].value = "Pegasus 41";
+makerSearch.distance.value = "450";
+await makerButton("ASICS").emit("click");
+assert.equal(makerSearch["community-search"].value, "");
+assert.equal(makerButton("NIKE").getAttribute("aria-pressed"), "false");
+assert.equal(makerButton("ASICS").getAttribute("aria-pressed"), "true");
+assert.deepEqual(statItems(makerSearch, "community-stats-body").map((row) => row.model.textContent), ["NOVABLAST 5"]);
+assert.equal(makerSearch.manufacturer.value, "NIKE");
+assert.equal(makerSearch["shoe-name"].value, "Pegasus 41");
+assert.equal(makerSearch.distance.value, "450");
+await makerSearch["community-tab-top"].emit("click");
+assert.equal(statItems(makerSearch, "community-stats-body").length, 5);
+await makerSearch["community-tab-search"].emit("click");
+assert.equal(makerButton("ASICS").getAttribute("aria-pressed"), "true");
+assert.deepEqual(statItems(makerSearch, "community-stats-body").map((row) => row.model.textContent), ["NOVABLAST 5"]);
+await makerButton("すべて").emit("click");
+assert.equal(statItems(makerSearch, "community-stats-body").length, 7);
+makerSearch["community-search"].value = "ニューバランス";
+await makerSearch["community-search"].emit("input");
+assert.deepEqual(statItems(makerSearch, "community-stats-body").map((row) => row.model.textContent), ["FuelCell Rebel v5"]);
+
+const newMakerApp = await startApp([], true, [
+  { ...referenceStat, shoe_name: "Shared Brand Handmade Runner" },
+  { ...referenceStat, shoe_name: "メーカー不明のシューズ" }
+], { catalog: [{ manufacturer: "Shared Brand", model_name: "Handmade Runner", shoe_name: "Shared Brand Handmade Runner" }] });
+await newMakerApp.elements["community-tab-search"].emit("click");
+const newMakerButton = newMakerApp.elements["community-manufacturers"].children.find((button) => button.textContent === "Shared Brand");
+assert.ok(newMakerButton);
+await newMakerButton.emit("click");
+assert.equal(statItems(newMakerApp.elements, "community-stats-body")[0].model.textContent, "Handmade Runner");
+assert.equal(statItems(newMakerApp.elements, "community-stats-body")[0].manufacturer.textContent, "Shared Brand");
+const unknownMakerButton = newMakerApp.elements["community-manufacturers"].children.find((button) => button.textContent === "メーカー未設定");
+await unknownMakerButton.emit("click");
+assert.equal(statItems(newMakerApp.elements, "community-stats-body").length, 1);
+assert.equal(statItems(newMakerApp.elements, "community-stats-body")[0].model.textContent, "メーカー不明のシューズ");
+assert.equal(statsErrorApp.elements["community-manufacturers"].children[0].disabled, true);
+console.log("PASS: manufacturer tabs, dependent shoe candidate disclosures, keyword narrowing, clear-on-maker-change, selection retention, new makers from shared catalog, unknown makers and error state");

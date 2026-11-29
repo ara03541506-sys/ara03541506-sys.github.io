@@ -1,7 +1,7 @@
 ---
 layout: default
 title: KutsuDoki（クツドキ）｜ランニングシューズの交換目安・寿命記録
-description: KutsuDoki（クツドキ）は、ランニングシューズの替えどきを知る無料アプリ。使い終えたシューズの走行距離を記録し、交換目安を確認できます。
+description: KutsuDoki（クツドキ）は、使用中のシューズの走行距離を同じモデルの平均寿命と比べられる無料アプリです。
 permalink: /running/shoe-lifespan.html
 body_class: kutsudoki-page
 ---
@@ -18,7 +18,7 @@ body_class: kutsudoki-page
     <p class="shoe-tool__tagline">その一足の、替えどきを。</p>
     <p class="text-sm text-gray-600 mt-3 leading-relaxed">
       KutsuDoki（クツドキ）は、ランニングシューズの替えどきをお知らせします。<br>
-      使い終えたシューズの走行距離を記録し、交換目安を確認できます。
+      今使っているシューズの走行距離を記録し、同じモデルの平均寿命と比較できます。
     </p>
     <p class="shoe-tool__notice">
       シューズの記録は統計に利用しています<br>
@@ -27,10 +27,17 @@ body_class: kutsudoki-page
   </header>
 
   <section class="bg-white rounded-2xl shadow p-5 sm:p-7" aria-labelledby="record-heading">
-    <h2 id="record-heading" class="text-xl font-semibold">使い終えたシューズを登録</h2>
-    <p class="text-sm text-gray-600 mt-2">使用を終了したシューズを登録してください。</p>
+    <h2 id="record-heading" class="text-xl font-semibold">シューズを登録</h2>
+    <p id="record-help" class="text-sm text-gray-600 mt-2">使用中のシューズと現在の走行距離を登録してください。</p>
 
     <form id="record-form" class="mt-5 grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div class="sm:col-span-3">
+        <label for="lifecycle" class="block text-sm font-medium text-gray-700 mb-1">使用状態</label>
+        <select id="lifecycle" name="lifecycle" class="w-full rounded-lg border px-3 py-3 text-base">
+          <option value="active">使用中</option>
+          <option value="retired">使い終えた</option>
+        </select>
+      </div>
       <div>
         <label for="manufacturer" class="block text-sm font-medium text-gray-700 mb-1">メーカー名</label>
         <select id="manufacturer" name="manufacturer" class="w-full rounded-lg border px-3 py-3 text-base" required aria-controls="shoe-name custom-manufacturer-wrap">
@@ -61,7 +68,7 @@ body_class: kutsudoki-page
           id="distance"
           name="distance"
           type="number"
-          min="10"
+          min="0"
           max="3000"
           step="0.1"
           inputmode="decimal"
@@ -85,7 +92,6 @@ body_class: kutsudoki-page
         >
           記録を追加
         </button>
-        <button id="cancel-edit" type="button" class="shoe-tool__cancel-edit" hidden>編集をキャンセル</button>
         <button
           id="clear-all"
           type="button"
@@ -99,74 +105,38 @@ body_class: kutsudoki-page
   </section>
 
   <section class="bg-white rounded-2xl shadow p-5 sm:p-7" aria-labelledby="personal-records-heading">
-    <div class="flex flex-wrap items-end justify-between gap-2">
-      <div>
-        <h2 id="personal-records-heading" class="text-xl font-semibold">自分の記録</h2>
-      </div>
+    <h2 id="personal-records-heading" class="shoe-tool__collection-heading text-xl font-semibold"><span>自分の記録</span><span id="personal-records-count" class="shoe-tool__panel-count">0件</span></h2>
+    <div class="shoe-tool__stats-tabs" role="tablist" aria-label="自分のシューズの使用状態">
+      <button id="record-tab-active" type="button" role="tab" aria-selected="true" aria-controls="record-list-panel" tabindex="0">使用中</button>
+      <button id="record-tab-retired" type="button" role="tab" aria-selected="false" aria-controls="record-list-panel" tabindex="-1">使い終えた</button>
     </div>
-    <div class="overflow-x-auto mt-4">
-      <table class="w-full text-sm">
-        <thead>
-          <tr class="bg-gray-100">
-            <th class="text-left p-2 whitespace-nowrap">メーカー名</th>
-            <th class="text-left p-2">シューズ名</th>
-            <th class="text-left p-2 whitespace-nowrap">廃棄距離</th>
-            <th class="text-left p-2 whitespace-nowrap">識別名</th>
-            <th class="text-left p-2">匿名統計</th>
-            <th class="text-left p-2">操作</th>
-          </tr>
-        </thead>
-        <tbody id="records-body"></tbody>
-      </table>
+    <div id="record-list-panel" role="tabpanel" aria-labelledby="record-tab-active" tabindex="0">
+      <div id="records-body" class="shoe-tool__shoe-list"></div>
     </div>
   </section>
 
   <section class="bg-white rounded-2xl shadow p-5 sm:p-7" aria-labelledby="personal-stats-heading">
-    <h2 id="personal-stats-heading" class="text-xl font-semibold">自分のシューズ集計</h2>
-    <div class="overflow-x-auto mt-4">
-      <table class="w-full text-sm">
-        <thead>
-          <tr class="bg-gray-100">
-            <th class="text-left p-2 whitespace-nowrap">メーカー名</th>
-            <th class="text-left p-2">シューズ名</th>
-            <th class="text-left p-2">件数</th>
-            <th class="text-left p-2">平均</th>
-            <th class="text-left p-2">中央値</th>
-          </tr>
-        </thead>
-        <tbody id="personal-stats-body"></tbody>
-      </table>
-    </div>
+    <h2 id="personal-stats-heading" class="shoe-tool__collection-heading text-xl font-semibold"><span>自分のシューズ集計</span><span id="personal-stats-count" class="shoe-tool__panel-count">0種類</span></h2>
+    <p class="text-xs text-gray-500 mt-2">使い終えたシューズの距離を集計します。</p>
+    <div id="personal-stats-body" class="shoe-tool__shoe-list"></div>
   </section>
 
   <section class="bg-white rounded-2xl shadow p-5 sm:p-7" aria-labelledby="community-stats-heading">
     <h2 id="community-stats-heading" class="text-xl font-semibold">みんなのシューズ寿命統計</h2>
     <div class="shoe-tool__stats-tabs" role="tablist" aria-label="シューズ寿命統計の表示">
-      <button id="community-tab-top" type="button" role="tab" aria-selected="true" aria-controls="community-stats-panel" tabindex="0">登録数トップ5</button>
+      <button id="community-tab-top" type="button" role="tab" aria-selected="true" aria-controls="community-stats-panel" tabindex="0">平均寿命トップ5</button>
       <button id="community-tab-search" type="button" role="tab" aria-selected="false" aria-controls="community-stats-panel" tabindex="-1">シューズを検索</button>
     </div>
     <div id="community-stats-panel" role="tabpanel" aria-labelledby="community-tab-top" tabindex="0">
       <div id="community-search-controls" class="shoe-tool__stats-search" hidden>
-        <label for="community-search">メーカー名・シューズ名で検索</label>
-        <input id="community-search" type="search" placeholder="例：ナイキ、Pegasus 41" autocomplete="off" aria-controls="community-stats-body">
+        <p id="community-manufacturers-label" class="shoe-tool__filter-label">メーカーを選択</p>
+        <div id="community-manufacturers" class="shoe-tool__filter-tabs" role="group" aria-labelledby="community-manufacturers-label"></div>
+        <label for="community-search">キーワードで絞り込み（任意）</label>
+        <input id="community-search" type="search" placeholder="例：Pegasus、ペガサス" autocomplete="off" aria-controls="community-stats-body">
       </div>
       <p id="community-status" class="text-xs text-gray-500 mt-2" role="status" aria-live="polite"></p>
-    <div class="overflow-x-auto mt-4">
-      <table class="w-full text-sm">
-        <thead>
-          <tr class="bg-gray-100">
-            <th class="text-left p-2 whitespace-nowrap">メーカー名</th>
-            <th class="text-left p-2">シューズ名</th>
-            <th class="text-left p-2">件数</th>
-            <th class="text-left p-2">平均</th>
-            <th class="text-left p-2">中央値</th>
-            <th class="text-left p-2 whitespace-nowrap">補正平均</th>
-            <th class="text-left p-2">観測範囲</th>
-          </tr>
-        </thead>
-        <tbody id="community-stats-body"></tbody>
-      </table>
-    </div>
+      <div id="community-ranking-scale" class="shoe-tool__ranking-scale" aria-hidden="true" hidden><span><span>0 km</span><span id="community-ranking-maximum"></span></span></div>
+      <div id="community-stats-body" class="shoe-tool__shoe-list"></div>
     </div>
   </section>
 </section>
@@ -187,23 +157,30 @@ import * as shoeNames from "{{ '/assets/js/shoe-names.mjs' | relative_url }}";
   // Supabase and this browser's records, not from a bundled model catalog.
   const LEGACY_MANUFACTURERS = shoeNames.MANUFACTURERS;
   const CUSTOM_OPTION = "__custom__";
-  const LEGACY_OPTION = "__legacy__";
 
   const form = document.getElementById("record-form");
   const submitButton = document.getElementById("submit-record");
-  const recordHeading = document.getElementById("record-heading");
-  const cancelEditButton = document.getElementById("cancel-edit");
+  const recordHelp = document.getElementById("record-help");
+  const lifecycleSelect = document.getElementById("lifecycle");
+  const recordActiveTab = document.getElementById("record-tab-active");
+  const recordRetiredTab = document.getElementById("record-tab-retired");
+  const recordListPanel = document.getElementById("record-list-panel");
   const clearAllButton = document.getElementById("clear-all");
   const formStatus = document.getElementById("form-status");
   const recordsBody = document.getElementById("records-body");
   const personalStatsBody = document.getElementById("personal-stats-body");
+  const personalRecordsCount = document.getElementById("personal-records-count");
+  const personalStatsCount = document.getElementById("personal-stats-count");
   const communityStatsBody = document.getElementById("community-stats-body");
   const communityStatus = document.getElementById("community-status");
+  const communityRankingScale = document.getElementById("community-ranking-scale");
+  const communityRankingMaximum = document.getElementById("community-ranking-maximum");
   const communityTopTab = document.getElementById("community-tab-top");
   const communitySearchTab = document.getElementById("community-tab-search");
   const communityStatsPanel = document.getElementById("community-stats-panel");
   const communitySearchControls = document.getElementById("community-search-controls");
   const communitySearch = document.getElementById("community-search");
+  const communityManufacturers = document.getElementById("community-manufacturers");
   const manufacturerSelect = document.getElementById("manufacturer");
   const modelSelect = document.getElementById("shoe-name");
   const customManufacturer = document.getElementById("custom-manufacturer");
@@ -220,7 +197,17 @@ import * as shoeNames from "{{ '/assets/js/shoe-names.mjs' | relative_url }}";
   let sharedCatalog = [];
   let records = loadRecords();
   let editingRecordId = null;
+  let recordEditDraft = null;
+  let revealRecordId = null;
+  const recordEditors = new Map();
+  const recordActionButtons = new Map();
+  const recordFeedback = new Map();
   let isSaving = false;
+  let recordView = "active";
+  let communityManufacturer;
+  let communityManufacturerSignature = "";
+  let communityManufacturerButtons = [];
+  const openShoeEntries = { records: new Set(), personal: new Set(), community: new Set() };
 
   function normalizeManufacturer(value) {
     return shoeNames.normalizeManufacturer(value, sharedCatalog);
@@ -239,7 +226,11 @@ import * as shoeNames from "{{ '/assets/js/shoe-names.mjs' | relative_url }}";
         }
       }
     }
-    return { manufacturer: "", modelName: fullName };
+    const catalogMatch = sharedCatalog.find((shoe) =>
+      nameKey(`${shoe.manufacturer} ${shoe.modelName}`) === nameKey(fullName));
+    return catalogMatch
+      ? { manufacturer: catalogMatch.manufacturer, modelName: catalogMatch.modelName }
+      : { manufacturer: "", modelName: fullName };
   }
 
   function addOption(select, value, label = value) {
@@ -254,7 +245,6 @@ import * as shoeNames from "{{ '/assets/js/shoe-names.mjs' | relative_url }}";
   }
 
   function selectedManufacturer() {
-    if (manufacturerSelect.value === LEGACY_OPTION) return "";
     return normalizeManufacturer(manufacturerSelect.value === CUSTOM_OPTION
       ? customManufacturer.value : manufacturerSelect.value);
   }
@@ -279,9 +269,6 @@ import * as shoeNames from "{{ '/assets/js/shoe-names.mjs' | relative_url }}";
       manufacturerOptions.appendChild(option);
     });
     addOption(manufacturerSelect, CUSTOM_OPTION, "その他（手入力）");
-    if (records.some((record) => record.id === editingRecordId && !shoeParts(record).manufacturer)) {
-      addOption(manufacturerSelect, LEGACY_OPTION, "未設定（現在の記録）");
-    }
     if ([...manufacturerSelect.options].some((option) => option.value === selected)) {
       manufacturerSelect.value = selected;
     }
@@ -325,12 +312,9 @@ import * as shoeNames from "{{ '/assets/js/shoe-names.mjs' | relative_url }}";
   function refreshModels(preserveSelection = false) {
     const previous = modelSelect.value;
     const manufacturer = selectedManufacturer();
-    const legacyRecord = manufacturerSelect.value === LEGACY_OPTION
-      ? records.find((record) => record.id === editingRecordId) : null;
     modelSelect.innerHTML = "";
-    modelSelect.disabled = !manufacturer && !legacyRecord;
+    modelSelect.disabled = !manufacturer;
     addOption(modelSelect, "", "シューズを選択");
-    if (legacyRecord) addOption(modelSelect, shoeParts(legacyRecord).modelName);
     if (manufacturer) {
       const models = new Map();
       knownShoes().forEach((shoe) => {
@@ -357,17 +341,24 @@ import * as shoeNames from "{{ '/assets/js/shoe-names.mjs' | relative_url }}";
     refreshModels();
   }
 
+  function updateLifecycleFields() {
+    const retired = lifecycleSelect.value === "retired";
+    document.getElementById("distance").min = retired ? "10" : "0";
+    recordHelp.textContent = retired
+      ? "使用終了時の走行距離を記録します。新しい終了記録は寿命統計にも提供されます。"
+      : "現在の走行距離を登録してください。使用中の距離は自分用に保存されます。";
+  }
+
   function resetRecordForm() {
-    editingRecordId = null;
-    recordHeading.textContent = "使い終えたシューズを登録";
     submitButton.textContent = "記録を追加";
-    cancelEditButton.hidden = true;
     form.reset();
+    updateLifecycleFields();
     refreshManufacturers();
     updateManufacturer();
   }
 
   manufacturerSelect.addEventListener("change", updateManufacturer);
+  lifecycleSelect.addEventListener("change", updateLifecycleFields);
   customManufacturer.addEventListener("input", () => refreshModels());
   customManufacturer.addEventListener("blur", () => {
     customManufacturer.value = normalizeManufacturer(customManufacturer.value);
@@ -416,11 +407,12 @@ import * as shoeNames from "{{ '/assets/js/shoe-names.mjs' | relative_url }}";
       id: typeof item.id === "string" ? item.id : createUuid(),
       shoeName: item.shoeName.trim(),
       ...shoeParts(item),
+      lifecycle: item.lifecycle === "active" ? "active" : "retired",
       pairLabel: typeof item.pairLabel === "string" ? cleanName(item.pairLabel).slice(0, 40) : "",
-      pendingUpdate: item.pendingUpdate === true,
+      pendingUpdate: item.lifecycle !== "active" && item.pendingUpdate === true,
       structuredNames: item.structuredNames === true,
       distance: Number(item.distance),
-      shareStatus: ["shared", "failed", "private"].includes(item.shareStatus) ? item.shareStatus : "private",
+      shareStatus: item.lifecycle !== "active" && ["shared", "failed", "private"].includes(item.shareStatus) ? item.shareStatus : "private",
       createdAt: item.createdAt || new Date().toISOString()
     };
   }
@@ -450,113 +442,406 @@ import * as shoeNames from "{{ '/assets/js/shoe-names.mjs' | relative_url }}";
     formStatus.className = `sm:col-span-3 text-sm ${type === "error" ? "text-red-700" : type === "success" ? "text-green-700" : "text-gray-600"}`;
   }
 
+  function personalText(tag, className, value) {
+    const element = document.createElement(tag);
+    element.className = className;
+    element.textContent = value;
+    return element;
+  }
+
+  function createRecordLabel(record) {
+    const shoe = shoeParts(record);
+    const input = document.createElement("input");
+    input.type = "text";
+    input.className = "shoe-tool__pair-label";
+    input.maxLength = 40;
+    input.placeholder = "例：青・2足目";
+    input.value = record.pairLabel || "";
+    input.disabled = isSaving || record.id === editingRecordId;
+    input.setAttribute("aria-label", `${shoe.modelName}（${toKm(record.distance)}）の識別名`);
+    input.addEventListener("input", () => {
+      record.pairLabel = cleanName(input.value).slice(0, 40);
+      saveRecords();
+    });
+    input.addEventListener("change", () => { input.value = record.pairLabel || ""; });
+    return input;
+  }
+
+  function createRecordStatus(record) {
+    const status = document.createElement("span");
+    status.className = `shoe-tool__share-status is-${record.shareStatus}`;
+    if (record.lifecycle === "active") {
+      status.className = "shoe-tool__share-status is-active";
+      status.textContent = "使用中";
+    } else if (record.shareStatus === "shared") {
+      status.textContent = "提供済み";
+    } else if (record.shareStatus === "failed") {
+      status.textContent = "送信失敗 ";
+      const retry = document.createElement("button");
+      retry.type = "button";
+      retry.className = "underline font-semibold";
+      retry.textContent = "再試行";
+      retry.disabled = isSaving;
+      retry.addEventListener("click", () => retryShare(record));
+      status.appendChild(retry);
+    } else {
+      status.textContent = "提供なし";
+    }
+    return status;
+  }
+
+  function createRecordActions(record) {
+    const edit = document.createElement("button");
+    edit.type = "button";
+    edit.className = "shoe-tool__edit-record";
+    edit.textContent = "編集";
+    edit.disabled = isSaving;
+    edit.addEventListener("click", () => startEditing(record));
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "shoe-tool__remove-record";
+    remove.textContent = "削除";
+    remove.disabled = isSaving;
+    remove.addEventListener("click", () => {
+      if (isSaving) return;
+      if (editingRecordId === record.id) { editingRecordId = null; recordEditDraft = null; }
+      recordFeedback.delete(record.id);
+      records = records.filter((item) => item.id !== record.id);
+      saveRecords();
+      renderAllLocal();
+    });
+    recordActionButtons.set(record.id, { edit, remove });
+    return { edit, remove };
+  }
+
+  function setRecordFeedback(id, message, type = "info") {
+    if (editingRecordId === id && recordEditDraft) {
+      recordEditDraft.feedback = { message, type };
+      const status = recordEditors.get(id)?.status;
+      if (status) { status.textContent = message; status.className = `shoe-tool__record-feedback is-${type}`; }
+    } else {
+      recordFeedback.set(id, { message, type });
+      renderRecords();
+    }
+  }
+
+  function createRecordEditor(record) {
+    const draft = recordEditDraft;
+    const editor = document.createElement("form");
+    editor.className = "shoe-tool__record-editor";
+    editor.setAttribute("aria-label", `${shoeParts(record).modelName}の記録を編集`);
+    const controls = { form: editor };
+    const field = (name, title, type = "text") => {
+      const label = document.createElement("label");
+      label.appendChild(personalText("span", "", title));
+      const input = document.createElement(type === "select" ? "select" : "input");
+      if (type !== "select") input.type = type;
+      input.name = name;
+      input.disabled = isSaving;
+      input.value = draft[name];
+      label.appendChild(input);
+      editor.appendChild(label);
+      controls[name] = input;
+      for (const event of ["input", "change"]) input.addEventListener(event, () => { draft[name] = input.value; });
+      return input;
+    };
+    const manufacturer = field("manufacturer", "メーカー名");
+    manufacturer.maxLength = 40;
+    manufacturer.setAttribute("list", "manufacturer-name-options");
+    const model = field("modelName", "シューズ名");
+    model.required = true;
+    model.maxLength = 80;
+    const models = document.createElement("datalist");
+    models.id = `record-models-${record.id}`;
+    model.setAttribute("list", models.id);
+    editor.appendChild(models);
+    const refresh = () => {
+      models.innerHTML = "";
+      const names = new Set();
+      knownShoes().forEach((shoe) => {
+        if (nameKey(shoe.manufacturer) === nameKey(manufacturer.value) && !names.has(shoe.modelName)) {
+          names.add(shoe.modelName);
+          addOption(models, shoe.modelName);
+        }
+      });
+    };
+    manufacturer.addEventListener("change", () => {
+      const next = normalizeManufacturer(manufacturer.value);
+      if (nameKey(next) !== nameKey(draft.normalizedManufacturer)) {
+        model.value = draft.modelName = "";
+      }
+      manufacturer.value = draft.manufacturer = next;
+      draft.normalizedManufacturer = next;
+      refresh();
+    });
+    model.addEventListener("blur", () => {
+      const resolved = shoeNames.resolveShoe(manufacturer.value, model.value, knownShoes());
+      model.value = draft.modelName = resolved.modelName;
+    });
+    refresh();
+    const lifecycle = field("lifecycle", "使用状態", "select");
+    addOption(lifecycle, "active", "使用中");
+    addOption(lifecycle, "retired", "使い終えた");
+    lifecycle.value = draft.lifecycle;
+    lifecycle.disabled = isSaving || record.lifecycle === "retired";
+    const distance = field("distance", "走行距離（km）", "number");
+    distance.required = true;
+    distance.min = draft.lifecycle === "retired" ? "10" : "0";
+    distance.max = "3000";
+    distance.step = "0.1";
+    distance.setAttribute("inputmode", "decimal");
+    lifecycle.addEventListener("change", () => { distance.min = lifecycle.value === "retired" ? "10" : "0"; });
+    const pairLabel = field("pairLabel", "識別名（任意）");
+    pairLabel.maxLength = 40;
+    pairLabel.placeholder = "例：青・2足目";
+    const status = personalText("p", `shoe-tool__record-feedback is-${draft.feedback?.type || "info"}`, draft.feedback?.message || "内容を変更して保存してください。");
+    status.setAttribute("role", "status");
+    status.setAttribute("aria-live", "polite");
+    controls.status = status;
+    editor.appendChild(status);
+    const actions = document.createElement("div");
+    actions.className = "shoe-tool__record-editor-actions";
+    const save = personalText("button", "shoe-tool__save-record", "変更を保存");
+    save.type = "submit";
+    save.disabled = isSaving;
+    const cancel = personalText("button", "shoe-tool__cancel-record", "キャンセル");
+    cancel.type = "button";
+    cancel.disabled = isSaving;
+    cancel.addEventListener("click", () => {
+      if (isSaving) return;
+      editingRecordId = null;
+      recordEditDraft = null;
+      renderRecords();
+      recordActionButtons.get(record.id)?.edit.focus({ preventScroll: true });
+    });
+    actions.appendChild(save);
+    actions.appendChild(cancel);
+    editor.appendChild(actions);
+    Object.assign(controls, { save, cancel });
+    recordEditors.set(record.id, controls);
+    editor.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const values = Object.fromEntries(["manufacturer", "modelName", "lifecycle", "distance", "pairLabel"].map((name) => [name, controls[name].value]));
+      Object.assign(draft, values);
+      await saveRecordChanges(values, record, (message, type) => setRecordFeedback(record.id, message, type));
+    });
+    return editor;
+  }
+
+  function shoeGroupKey(shoe) {
+    return JSON.stringify([shoe.manufacturer.toLowerCase(), shoe.modelName.toLowerCase()]);
+  }
+
+  function rememberOpenShoes(container, kind) {
+    for (const entry of container.children) {
+      if (entry.tagName !== "DETAILS") continue;
+      const key = entry.getAttribute("data-shoe-key");
+      if (entry.open) openShoeEntries[kind].add(key);
+      else openShoeEntries[kind].delete(key);
+    }
+  }
+
+  function createShoeEntry(shoe, key, kind) {
+    const entry = document.createElement("details");
+    entry.className = "shoe-tool__shoe-entry";
+    entry.setAttribute("data-shoe-key", key);
+    entry.open = openShoeEntries[kind].has(key);
+    const summary = document.createElement("summary");
+    summary.className = "shoe-tool__shoe-toggle";
+    summary.appendChild(personalText("span", "shoe-tool__shoe-maker", shoe.manufacturer));
+    summary.appendChild(personalText("span", "shoe-tool__shoe-name", shoe.modelName));
+    entry.appendChild(summary);
+    const cards = document.createElement("div");
+    cards.className = "shoe-tool__entry-cards";
+    entry.appendChild(cards);
+    entry.addEventListener("toggle", () => {
+      if (entry.open) openShoeEntries[kind].add(key);
+      else openShoeEntries[kind].delete(key);
+    });
+    return { entry, cards };
+  }
+
+  function createLifespanMeter(record) {
+    const shoe = shoeParts(record);
+    const comparableKey = (item) => {
+      const name = shoeParts(item);
+      return JSON.stringify([nameKey(name.manufacturer), shoeNames.modelKey(name.modelName, name.manufacturer)]);
+    };
+    const key = comparableKey(record);
+    const statistic = communityStatistics.find((stat) => comparableKey({ shoeName: stat.shoe_name }) === key
+      && Number(stat.average_km) > 0 && Number.isFinite(Number(stat.average_km)) && Number(stat.sample_count) >= 1);
+    const meter = document.createElement("div");
+    meter.className = "shoe-tool__lifespan";
+    const track = document.createElement("div");
+    track.className = "shoe-tool__lifespan-track";
+    const fill = document.createElement("span");
+    fill.className = "shoe-tool__lifespan-fill";
+    track.appendChild(fill);
+    meter.appendChild(track);
+    if (!statistic) {
+      fill.style.width = "0%";
+      track.setAttribute("aria-hidden", "true");
+      const message = communityLoadState === "loading" ? "平均寿命を読み込んでいます…"
+        : communityLoadState === "error" ? "平均寿命を取得できませんでした。再読み込みしてください。"
+        : "平均寿命のデータがまだありません。";
+      meter.appendChild(personalText("p", "shoe-tool__lifespan-caption", message));
+      return meter;
+    }
+    const target = Number(statistic.average_km);
+    const percent = Math.max(0, record.distance / target * 100);
+    const roundedPercent = Math.round(percent);
+    fill.style.width = `${Math.min(percent, 100)}%`;
+    track.setAttribute("role", "meter");
+    track.setAttribute("aria-label", `${shoe.modelName}の平均寿命に対する走行距離`);
+    track.setAttribute("aria-valuemin", "0");
+    track.setAttribute("aria-valuemax", "100");
+    track.setAttribute("aria-valuenow", String(Math.min(percent, 100)));
+    track.setAttribute("aria-valuetext", `平均寿命${toKm(target)}に対して${toKm(record.distance)}、${roundedPercent}%`);
+    if (percent >= 100) meter.className += " is-over";
+    const caption = document.createElement("div");
+    caption.className = "shoe-tool__lifespan-caption";
+    caption.appendChild(personalText("strong", "", `平均の${roundedPercent}%`));
+    caption.appendChild(personalText("span", "", `平均寿命 ${toKm(target)}（${statistic.sample_count}件）`));
+    meter.appendChild(caption);
+    const difference = Math.round((target - record.distance) * 10) / 10;
+    meter.appendChild(personalText("p", "shoe-tool__lifespan-remaining", difference > 0
+      ? `平均まであと${toKm(difference)}` : difference < 0
+        ? `平均を${toKm(-difference)}上回っています` : "平均と同じ距離です。"));
+    meter.appendChild(personalText("p", "shoe-tool__lifespan-note", ""));
+    return meter;
+  }
+
+  function createRecordCard(record) {
+    const shoe = shoeParts(record);
+    const card = document.createElement("article");
+    card.className = "shoe-tool__record-card";
+    card.appendChild(personalText("h3", "shoe-tool__card-title",
+      [shoe.manufacturer, shoe.modelName].filter(Boolean).join(" ")));
+    const distance = document.createElement("p");
+    distance.className = "shoe-tool__card-distance";
+    distance.appendChild(personalText("strong", "", Number(record.distance).toFixed(1)));
+    distance.appendChild(personalText("span", "", "km"));
+    card.appendChild(distance);
+    if (record.lifecycle === "active") card.appendChild(createLifespanMeter(record));
+    const label = document.createElement("label");
+    label.className = "shoe-tool__card-pair";
+    label.hidden = editingRecordId === record.id;
+    label.appendChild(personalText("span", "", "識別名"));
+    label.appendChild(createRecordLabel(record));
+    card.appendChild(label);
+    const footer = document.createElement("div");
+    footer.className = "shoe-tool__card-footer";
+    footer.hidden = editingRecordId === record.id;
+    footer.appendChild(createRecordStatus(record));
+    const actions = document.createElement("div");
+    actions.className = "shoe-tool__card-actions";
+    const buttons = createRecordActions(record);
+    actions.appendChild(buttons.edit);
+    actions.appendChild(buttons.remove);
+    footer.appendChild(actions);
+    card.appendChild(footer);
+    if (editingRecordId === record.id) card.appendChild(createRecordEditor(record));
+    const feedback = recordFeedback.get(record.id);
+    if (feedback) {
+      const message = personalText("p", `shoe-tool__record-feedback is-${feedback.type}`, feedback.message);
+      message.setAttribute("role", "status");
+      card.appendChild(message);
+    }
+    return card;
+  }
+
+  function createStatCard(shoe, values) {
+    const card = document.createElement("article");
+    card.className = "shoe-tool__stat-card";
+    card.appendChild(personalText("h3", "shoe-tool__card-title", shoe.modelName));
+    const list = document.createElement("dl");
+    list.className = "shoe-tool__card-stats";
+    for (const [label, value, isDistance] of values) {
+      const item = document.createElement("div");
+      item.appendChild(personalText("dt", "", label));
+      item.appendChild(personalText("dd", isDistance ? "is-distance" : "", value));
+      list.appendChild(item);
+    }
+    card.appendChild(list);
+    return card;
+  }
+
   function renderRecords() {
+    const previousEditor = recordEditors.get(editingRecordId);
+    if (previousEditor && recordEditDraft) {
+      for (const name of ["manufacturer", "modelName", "lifecycle", "distance", "pairLabel"]) recordEditDraft[name] = previousEditor[name].value;
+    }
+    const focusedField = previousEditor && Object.keys(previousEditor).find((key) => previousEditor[key] === document.activeElement);
+    const selection = focusedField ? [document.activeElement.selectionStart, document.activeElement.selectionEnd] : null;
+    recordEditors.clear();
+    recordActionButtons.clear();
+    rememberOpenShoes(recordsBody, "records");
     recordsBody.innerHTML = "";
-    if (records.length === 0) {
-      const row = document.createElement("tr");
-      row.innerHTML = '<td colspan="6" class="p-3 text-gray-500">記録はまだありません。</td>';
-      recordsBody.appendChild(row);
+    const active = recordView === "active";
+    recordActiveTab.setAttribute("aria-selected", String(active));
+    recordRetiredTab.setAttribute("aria-selected", String(!active));
+    recordActiveTab.tabIndex = active ? 0 : -1;
+    recordRetiredTab.tabIndex = active ? -1 : 0;
+    recordListPanel.setAttribute("aria-labelledby", active ? recordActiveTab.id : recordRetiredTab.id);
+    const visibleRecords = records.filter((record) => record.lifecycle === recordView);
+    personalRecordsCount.textContent = `${visibleRecords.length}件`;
+    if (visibleRecords.length === 0) {
+      const message = active ? "使用中のシューズはまだありません。" : "使い終えた記録はまだありません。";
+      recordsBody.appendChild(personalText("p", "shoe-tool__cards-empty", message));
       return;
     }
-
-    records.forEach((record) => {
-      const row = document.createElement("tr");
-      row.className = "border-t";
-      row.innerHTML = '<td class="p-2"></td><td class="p-2"></td><td class="p-2 whitespace-nowrap"></td><td class="p-2"></td><td class="p-2"></td><td class="p-2"></td>';
+    const groups = new Map();
+    visibleRecords.forEach((record) => {
       const shoe = shoeParts(record);
-      row.children[0].textContent = shoe.manufacturer || "未設定";
-      row.children[1].textContent = shoe.modelName;
-      row.children[2].textContent = toKm(record.distance);
-
-      const pairLabel = document.createElement("input");
-      pairLabel.type = "text";
-      pairLabel.className = "shoe-tool__pair-label";
-      pairLabel.maxLength = 40;
-      pairLabel.placeholder = "例：青・2足目";
-      pairLabel.value = record.pairLabel || "";
-      pairLabel.disabled = isSaving || record.id === editingRecordId;
-      pairLabel.setAttribute("aria-label", `${shoe.modelName}（${toKm(record.distance)}）の識別名`);
-      pairLabel.addEventListener("input", () => {
-        record.pairLabel = cleanName(pairLabel.value).slice(0, 40);
-        saveRecords();
-      });
-      pairLabel.addEventListener("change", () => { pairLabel.value = record.pairLabel || ""; });
-      row.children[3].appendChild(pairLabel);
-
-      const status = document.createElement("span");
-      if (record.shareStatus === "shared") {
-        status.className = "text-green-700";
-        status.textContent = "提供済み";
-      } else if (record.shareStatus === "failed") {
-        status.className = "text-red-700";
-        status.textContent = "送信失敗 ";
-        const retry = document.createElement("button");
-        retry.type = "button";
-        retry.className = "underline font-semibold";
-        retry.textContent = "再試行";
-        retry.disabled = isSaving;
-        retry.addEventListener("click", () => retryShare(record));
-        status.appendChild(retry);
-      } else {
-        status.className = "text-gray-500";
-        status.textContent = "提供なし";
-      }
-      row.children[4].appendChild(status);
-
-      const edit = document.createElement("button");
-      edit.type = "button";
-      edit.className = "shoe-tool__edit-record";
-      edit.textContent = "編集";
-      edit.disabled = isSaving;
-      edit.addEventListener("click", () => startEditing(record));
-
-      const remove = document.createElement("button");
-      remove.type = "button";
-      remove.className = "rounded bg-red-50 text-red-700 px-2 py-1 hover:bg-red-100";
-      remove.textContent = "削除";
-      remove.disabled = isSaving;
-      remove.addEventListener("click", () => {
-        if (isSaving) return;
-        if (editingRecordId === record.id) resetRecordForm();
-        records = records.filter((item) => item.id !== record.id);
-        saveRecords();
-        renderAllLocal();
-      });
-      row.children[5].appendChild(remove);
-      row.children[5].appendChild(edit);
-      recordsBody.appendChild(row);
+      const key = shoeGroupKey(shoe);
+      const group = groups.get(key) || { shoe, records: [] };
+      group.records.push(record);
+      groups.set(key, group);
     });
+    groups.forEach(({ shoe, records: pairs }, key) => {
+      const { entry, cards } = createShoeEntry(shoe, key, "records");
+      if (pairs.some((record) => record.id === editingRecordId || record.id === revealRecordId)) {
+        entry.open = true;
+        openShoeEntries.records.add(key);
+      }
+      pairs.forEach((record) => cards.appendChild(createRecordCard(record)));
+      recordsBody.appendChild(entry);
+    });
+    revealRecordId = null;
+    if (focusedField && recordEditors.get(editingRecordId)?.[focusedField]) {
+      const field = recordEditors.get(editingRecordId)[focusedField];
+      field.focus({ preventScroll: true });
+      if (typeof selection[0] === "number" && typeof field.setSelectionRange === "function") field.setSelectionRange(...selection);
+    }
   }
 
   function renderPersonalStats() {
+    rememberOpenShoes(personalStatsBody, "personal");
     personalStatsBody.innerHTML = "";
-    if (records.length === 0) {
-      const row = document.createElement("tr");
-      row.innerHTML = '<td colspan="5" class="p-3 text-gray-500">集計対象がありません。</td>';
-      personalStatsBody.appendChild(row);
-      return;
-    }
-
     const groups = new Map();
-    records.forEach((record) => {
+    records.filter((record) => record.lifecycle === "retired").forEach((record) => {
       const shoe = shoeParts(record);
-      const key = JSON.stringify([shoe.manufacturer.toLowerCase(), shoe.modelName.toLowerCase()]);
+      const key = shoeGroupKey(shoe);
       const group = groups.get(key) || { ...shoe, values: [] };
       group.values.push(record.distance);
       groups.set(key, group);
     });
-
+    personalStatsCount.textContent = `${groups.size}種類`;
+    if (groups.size === 0) {
+      personalStatsBody.appendChild(personalText("p", "shoe-tool__cards-empty", "集計対象がありません。"));
+      return;
+    }
     [...groups.keys()].sort((a, b) => a.localeCompare(b, "ja")).forEach((key) => {
       const { manufacturer, modelName, values } = groups.get(key);
-      const row = document.createElement("tr");
-      row.className = "border-t";
-      row.innerHTML = '<td class="p-2"></td><td class="p-2"></td><td class="p-2"></td><td class="p-2"></td><td class="p-2 font-semibold text-orange-700"></td>';
-      row.children[0].textContent = manufacturer || "未設定";
-      row.children[1].textContent = modelName;
-      row.children[2].textContent = String(values.length);
-      row.children[3].textContent = toKm(average(values));
-      row.children[4].textContent = toKm(median(values));
-      personalStatsBody.appendChild(row);
+      const shoe = { manufacturer, modelName };
+      const { entry, cards } = createShoeEntry(shoe, key, "personal");
+      cards.appendChild(createStatCard(shoe, [
+        ["メーカー", manufacturer || "未設定", false],
+        ["件数", `${values.length}件`, false],
+        ["平均", toKm(average(values)), true],
+        ["中央値", toKm(median(values)), true]
+      ]));
+      personalStatsBody.appendChild(entry);
     });
   }
 
@@ -568,12 +853,15 @@ import * as shoeNames from "{{ '/assets/js/shoe-names.mjs' | relative_url }}";
   }
 
   function renderCommunityStats(stats) {
-    communityStatistics = [...stats].sort((a, b) =>
-      b.sample_count - a.sample_count || a.shoe_name.localeCompare(b.shoe_name, "ja"));
+    communityStatistics = stats.filter((stat) => typeof stat?.shoe_name === "string"
+      && Number.isFinite(Number(stat.average_km)) && Number(stat.average_km) > 0 && Number(stat.sample_count) >= 1)
+      .sort((a, b) => Number(b.average_km) - Number(a.average_km)
+        || b.sample_count - a.sample_count || a.shoe_name.localeCompare(b.shoe_name, "ja"));
     communityModels = communityStatistics.map((stat) => ({ shoeName: stat.shoe_name }));
     refreshManufacturers();
     refreshModels(true);
     renderCommunityView();
+    renderRecords();
   }
 
   function matchesCommunitySearch(stat, keywords) {
@@ -587,7 +875,41 @@ import * as shoeNames from "{{ '/assets/js/shoe-names.mjs' | relative_url }}";
     });
   }
 
+  function renderCommunityManufacturers() {
+    const names = new Map();
+    communityStatistics.forEach((stat) => {
+      const name = shoeParts({ shoeName: stat.shoe_name }).manufacturer;
+      const key = nameKey(name);
+      if (!names.has(key)) names.set(key, name || "メーカー未設定");
+    });
+    if (communityManufacturer != null && !names.has(communityManufacturer)) communityManufacturer = undefined;
+    const choices = [[null, "すべて"], ...[...names].sort((a, b) => a[1].localeCompare(b[1], "ja"))];
+    const signature = JSON.stringify(choices);
+    if (signature !== communityManufacturerSignature) {
+      communityManufacturerSignature = signature;
+      communityManufacturers.innerHTML = "";
+      communityManufacturerButtons = choices.map(([key, label]) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = label;
+        button.setAttribute("aria-controls", "community-stats-body");
+        button.addEventListener("click", () => {
+          if (communityManufacturer !== key) communitySearch.value = "";
+          communityManufacturer = key;
+          renderCommunityView();
+        });
+        communityManufacturers.appendChild(button);
+        return { key, button };
+      });
+    }
+    communityManufacturerButtons.forEach(({ key, button }) => {
+      button.setAttribute("aria-pressed", String(communityManufacturer === key));
+      button.disabled = communityLoadState !== "ready" || communityStatistics.length === 0;
+    });
+  }
+
   function renderCommunityView() {
+    renderCommunityManufacturers();
     const searching = communityView === "search";
     communityTopTab.setAttribute("aria-selected", String(!searching));
     communitySearchTab.setAttribute("aria-selected", String(searching));
@@ -596,46 +918,69 @@ import * as shoeNames from "{{ '/assets/js/shoe-names.mjs' | relative_url }}";
     communityStatsPanel.setAttribute("aria-labelledby", searching ? communitySearchTab.id : communityTopTab.id);
     communitySearchControls.hidden = !searching;
     const keywords = cleanName(communitySearch.value).split(" ").map(nameKey).filter(Boolean);
+    const hasSearch = communityManufacturer !== undefined || keywords.length > 0;
     const visible = searching
-      ? (keywords.length ? communityStatistics.filter((stat) => matchesCommunitySearch(stat, keywords)) : [])
+      ? (hasSearch ? communityStatistics.filter((stat) => {
+          const manufacturer = nameKey(shoeParts({ shoeName: stat.shoe_name }).manufacturer);
+          return (communityManufacturer == null || manufacturer === communityManufacturer)
+            && matchesCommunitySearch(stat, keywords);
+        }) : [])
       : communityStatistics.slice(0, 5);
     const messages = {
-      loading: "統計を読み込んでいます…",
-      disabled: "匿名統計は現在準備中です。",
-      error: "統計を取得できませんでした。時間をおいて再読み込みしてください。"
+      loading: "データを読み込んでいます…",
+      disabled: "データは現在準備中です。",
+      error: "データを取得できませんでした。時間をおいて再読み込みしてください。"
     };
     communityStatus.textContent = messages[communityLoadState] || (communityStatistics.length === 0
       ? "統計データを募集中です。"
       : searching
-        ? (keywords.length ? `${visible.length}種類が見つかりました。` : "すべてのシューズ寿命統計から検索できます。")
-        : `登録件数の多い${visible.length}種類を表示しています（全${communityStatistics.length}種類）。`);
+        ? (hasSearch ? `${visible.length}種類の候補が見つかりました。` : "メーカーを選ぶと、シューズの候補が表示されます。")
+        : `平均寿命が長い上位${visible.length}種類を表示しています（全${communityStatistics.length}種類）。`);
+    const showRanking = !searching && visible.length > 0 && communityLoadState === "ready";
+    communityRankingScale.hidden = !showRanking;
+    const rankingMaximum = visible.reduce((maximum, stat) => Math.max(maximum, Number(stat.average_km)), 0);
+    communityRankingMaximum.textContent = toKm(rankingMaximum);
+    rememberOpenShoes(communityStatsBody, "community");
     communityStatsBody.innerHTML = "";
     if (visible.length === 0) {
-      const row = document.createElement("tr");
-      const cell = document.createElement("td");
-      cell.colSpan = 7;
-      cell.className = "p-3 text-gray-500";
-      cell.textContent = messages[communityLoadState] || (communityStatistics.length === 0
+      const message = messages[communityLoadState] || (communityStatistics.length === 0
         ? "登録されているシューズはまだありません"
-        : keywords.length ? "一致するシューズはありません。" : "メーカー名またはシューズ名を入力してください。");
-      row.appendChild(cell);
-      communityStatsBody.appendChild(row);
+        : hasSearch ? "一致するシューズはありません。" : "メーカーを選ぶか、メーカー名・シューズ名を入力してください。");
+      communityStatsBody.appendChild(personalText("p", "shoe-tool__cards-empty", message));
       return;
     }
 
-    visible.forEach((stat) => {
-      const row = document.createElement("tr");
-      row.className = "border-t";
-      row.innerHTML = '<td class="p-2"></td><td class="p-2"></td><td class="p-2"></td><td class="p-2"></td><td class="p-2 font-semibold text-orange-700"></td><td class="p-2"></td><td class="p-2 whitespace-nowrap"></td>';
+    visible.forEach((stat, index) => {
       const shoe = shoeParts({ shoeName: stat.shoe_name });
-      row.children[0].textContent = shoe.manufacturer || "未設定";
-      row.children[1].textContent = shoe.modelName;
-      row.children[2].textContent = String(stat.sample_count);
-      row.children[3].textContent = toKm(stat.average_km);
-      row.children[4].textContent = toKm(stat.median_km);
-      row.children[5].textContent = stat.sample_count >= 10 ? toKm(stat.trimmed_average_km) : "—";
-      row.children[6].textContent = `${toKm(stat.minimum_km)}〜${toKm(stat.maximum_km)}`;
-      communityStatsBody.appendChild(row);
+      const { entry, cards } = createShoeEntry(shoe, stat.shoe_name, "community");
+      if (!searching) {
+        entry.className += " shoe-tool__ranking-entry";
+        const chart = document.createElement("span");
+        chart.className = "shoe-tool__ranking-chart";
+        chart.appendChild(personalText("span", "shoe-tool__ranking-position", `${index + 1}位`));
+        const track = document.createElement("span");
+        track.className = "shoe-tool__ranking-track";
+        track.setAttribute("aria-hidden", "true");
+        const fill = document.createElement("span");
+        fill.className = "shoe-tool__ranking-fill";
+        fill.style.width = `${Number(stat.average_km) / rankingMaximum * 100}%`;
+        track.appendChild(fill);
+        chart.appendChild(track);
+        const value = document.createElement("span");
+        value.className = "shoe-tool__ranking-value";
+        value.appendChild(personalText("strong", "", toKm(stat.average_km)));
+        value.appendChild(personalText("small", "", `${stat.sample_count}件`));
+        chart.appendChild(value);
+        entry.children[0].appendChild(chart);
+      }
+      cards.appendChild(createStatCard(shoe, [
+        ["メーカー", shoe.manufacturer || "未設定", false],
+        ["件数", `${stat.sample_count}件`, false],
+        ["平均", toKm(stat.average_km), true],
+        ["中央値", toKm(stat.median_km), true],
+        ["観測範囲", `${toKm(stat.minimum_km)}〜${toKm(stat.maximum_km)}`, false]
+      ]));
+      communityStatsBody.appendChild(entry);
     });
   }
 
@@ -668,6 +1013,7 @@ import * as shoeNames from "{{ '/assets/js/shoe-names.mjs' | relative_url }}";
       sharedCatalog = models;
       refreshManufacturers();
       refreshModels(true);
+      renderCommunityView();
     } catch (error) {
       // Keep local records, manual input and previously loaded names usable.
       console.warn("共有シューズ候補を取得できませんでした。", error);
@@ -684,7 +1030,7 @@ import * as shoeNames from "{{ '/assets/js/shoe-names.mjs' | relative_url }}";
     communityLoadState = "loading";
     renderCommunityView();
     try {
-      const fields = "shoe_name,sample_count,average_km,median_km,trimmed_average_km,minimum_km,maximum_km,updated_at";
+      const fields = "shoe_name,sample_count,average_km,median_km,minimum_km,maximum_km,updated_at";
       const stats = [];
       // Continue to an empty page so a server-side row cap never truncates search.
       for (let offset = 0; ; ) {
@@ -708,6 +1054,7 @@ import * as shoeNames from "{{ '/assets/js/shoe-names.mjs' | relative_url }}";
   }
 
   async function submitCommunity(record) {
+    if (record.lifecycle !== "retired") throw new Error("使用中の距離は寿命統計へ送信できません。");
     const endpoint = `${SUPABASE_URL}/functions/v1/submit-shoe-lifespan`;
     const response = await fetch(endpoint, {
       method: "POST",
@@ -735,9 +1082,9 @@ import * as shoeNames from "{{ '/assets/js/shoe-names.mjs' | relative_url }}";
       const messages = {
         invalid_submission: "入力内容を確認してください。",
         record_not_owned: "この記録を更新できません。登録時と同じブラウザで操作してください。",
-        server_not_configured: "匿名統計は現在準備中です。"
+        server_not_configured: "統計は現在準備中です。"
       };
-      throw new Error(messages[result.error] || "匿名統計への送信に失敗しました。");
+      throw new Error(messages[result.error] || "送信に失敗しました。");
     }
     if (record.structuredNames && result.shoe && typeof result.shoe.manufacturer === "string" && typeof result.shoe.modelName === "string" && typeof result.shoe.shoeName === "string") {
       record.manufacturer = result.shoe.manufacturer;
@@ -747,30 +1094,29 @@ import * as shoeNames from "{{ '/assets/js/shoe-names.mjs' | relative_url }}";
   }
 
   async function retryShare(record) {
-    if (!COMMUNITY_ENABLED || isSaving) return;
+    if (!COMMUNITY_ENABLED || isSaving || record.lifecycle !== "retired") return;
     setSaving(true);
-    setFormStatus("匿名統計へ再送しています…");
+    setRecordFeedback(record.id, "再送しています…");
     try {
       await submitCommunity(record);
       record.shareStatus = "shared";
       record.pendingUpdate = false;
       saveRecords();
       renderAllLocal();
-      setFormStatus("匿名統計へ提供しました。公開統計には1件目から表示されます。", "success");
+      setRecordFeedback(record.id, "データを提供しました。", "success");
       await Promise.all([fetchShoeCatalog(), fetchCommunityStats()]);
     } catch (error) {
-      setFormStatus(error.message, "error");
+      setRecordFeedback(record.id, error.message, "error");
     } finally {
       setSaving(false);
     }
   }
 
-  function setSaving(saving) {
+  function setSaving(saving, registering = false) {
     isSaving = saving;
     submitButton.disabled = saving;
-    cancelEditButton.disabled = saving;
     clearAllButton.disabled = saving;
-    submitButton.textContent = saving ? "保存中…" : editingRecordId ? "変更を保存" : "記録を追加";
+    submitButton.textContent = saving && registering ? "登録中…" : "記録を追加";
     renderRecords();
   }
 
@@ -778,103 +1124,101 @@ import * as shoeNames from "{{ '/assets/js/shoe-names.mjs' | relative_url }}";
     if (isSaving) return;
     editingRecordId = record.id;
     const shoe = shoeParts(record);
-    refreshManufacturers();
-    manufacturerSelect.value = shoe.manufacturer || LEGACY_OPTION;
-    updateManufacturer();
-    if ([...modelSelect.options].some((option) => option.value === shoe.modelName)) {
-      modelSelect.value = shoe.modelName;
-      updateCustomModel();
-    } else {
-      modelSelect.value = CUSTOM_OPTION;
-      updateCustomModel();
-      customModel.value = shoe.modelName;
-    }
-    document.getElementById("distance").value = String(record.distance);
-    document.getElementById("pair-label").value = record.pairLabel || "";
-    recordHeading.textContent = "シューズの記録を編集";
-    submitButton.textContent = "変更を保存";
-    cancelEditButton.hidden = false;
-    setFormStatus("内容を修正し、「変更を保存」を押してください。");
+    recordEditDraft = { ...shoe, normalizedManufacturer: shoe.manufacturer,
+      distance: String(record.distance), lifecycle: record.lifecycle, pairLabel: record.pairLabel || "" };
+    recordFeedback.delete(record.id);
     renderRecords();
-    form.scrollIntoView({ behavior: "smooth", block: "start" });
-    manufacturerSelect.focus({ preventScroll: true });
+    recordEditors.get(record.id)?.distance.focus({ preventScroll: true });
   }
 
-  cancelEditButton.addEventListener("click", () => {
+  async function saveRecordChanges(values, existing = null, report = setFormStatus) {
     if (isSaving) return;
-    resetRecordForm();
-    renderRecords();
-    setFormStatus("編集をキャンセルしました。");
-  });
-
-  form.addEventListener("submit", async (event) => {
-    event.preventDefault();
-    if (isSaving) return;
-    const existing = records.find((record) => record.id === editingRecordId);
-    const formData = new FormData(form);
-    const rawManufacturer = selectedManufacturer();
-    const rawModel = cleanName(modelSelect.value === CUSTOM_OPTION
-      ? formData.get("customShoeModel") : formData.get("shoeModel"));
+    const lifecycle = existing?.lifecycle === "retired" ? "retired"
+      : values.lifecycle === "retired" ? "retired" : "active";
+    const rawManufacturer = normalizeManufacturer(values.manufacturer);
+    const rawModel = cleanName(values.modelName);
     const previousShoe = existing ? shoeParts(existing) : null;
-    const keepingNames = existing && (manufacturerSelect.value === LEGACY_OPTION ||
-      (rawManufacturer === previousShoe.manufacturer && rawModel === previousShoe.modelName));
+    const keepingNames = existing && rawManufacturer === previousShoe.manufacturer && rawModel === previousShoe.modelName;
     const { manufacturer, modelName } = keepingNames ? previousShoe
       : shoeNames.resolveShoe(rawManufacturer, rawModel, knownShoes());
     const shoeName = keepingNames ? existing.shoeName : `${manufacturer} ${modelName}`;
     const structuredNames = keepingNames ? existing.structuredNames : true;
-    const distance = Number(formData.get("distance"));
-    const pairLabel = cleanName(formData.get("pairLabel"));
+    const rawDistance = String(values.distance ?? "").trim();
+    const distance = Number(rawDistance);
+    const pairLabel = cleanName(values.pairLabel);
 
     if (pairLabel.length > 40) {
-      setFormStatus("識別名は40文字以内で入力してください。", "error");
+      report("識別名は40文字以内で入力してください。", "error");
       return;
     }
-    if ((!keepingNames && manufacturer.length < 2) || manufacturer.length > 40 || modelName.length < 2 || shoeName.length > 80 || !Number.isFinite(distance) || distance < 10 || distance > 3000) {
-      setFormStatus("メーカー名・シューズ名と10〜3000kmの廃棄距離を入力してください。メーカー名とシューズ名は合計80文字以内で入力してください。", "error");
+    const minimumDistance = lifecycle === "retired" ? 10 : 0;
+    if ((!keepingNames && manufacturer.length < 2) || manufacturer.length > 40 || modelName.length < 2 || shoeName.length > 80 || !rawDistance || !Number.isFinite(distance) || distance < minimumDistance || distance > 3000) {
+      report(`メーカー名・シューズ名と${minimumDistance}〜3000kmの走行距離を入力してください。メーカー名とシューズ名は合計80文字以内で入力してください。`, "error");
       return;
     }
     const roundedDistance = Math.round(distance * 10) / 10;
     const publicChanged = existing && (existing.shoeName !== shoeName || existing.distance !== roundedDistance ||
       existing.manufacturer !== manufacturer || existing.modelName !== modelName);
-    const needsCommunitySave = existing
-      ? existing.shareStatus !== "private" && (publicChanged || existing.shareStatus === "failed")
-      : COMMUNITY_ENABLED;
+    const retiring = existing?.lifecycle === "active" && lifecycle === "retired";
+    const needsCommunitySave = lifecycle === "retired" && (existing
+      ? retiring ? COMMUNITY_ENABLED : existing.shareStatus !== "private" && (publicChanged || existing.shareStatus === "failed")
+      : COMMUNITY_ENABLED);
     const record = existing || { id: createUuid(), createdAt: new Date().toISOString(),
       shareStatus: COMMUNITY_ENABLED ? "failed" : "private", pendingUpdate: false };
     if (existing && publicChanged && record.shareStatus !== "private") record.pendingUpdate = true;
-    Object.assign(record, { shoeName, manufacturer, modelName, structuredNames, pairLabel, distance: roundedDistance });
+    Object.assign(record, { shoeName, manufacturer, modelName, structuredNames, pairLabel, lifecycle, distance: roundedDistance });
+    if (lifecycle === "active") { record.shareStatus = "private"; record.pendingUpdate = false; }
     if (needsCommunitySave) record.shareStatus = "failed";
     if (!existing) records.unshift(record);
     saveRecords();
-    resetRecordForm();
+    if (existing) {
+      editingRecordId = null;
+      recordEditDraft = null;
+      revealRecordId = record.id;
+    } else resetRecordForm();
+    recordView = lifecycle;
     renderAllLocal();
 
     if (!needsCommunitySave || !COMMUNITY_ENABLED) {
-      setFormStatus(existing ? "このブラウザの記録を変更しました。" : "このブラウザに記録しました。", "success");
+      report(existing ? "このブラウザの記録を変更しました。" : "このブラウザに記録しました。", "success");
+      if (existing) recordActionButtons.get(record.id)?.edit.focus({ preventScroll: true });
       return;
     }
 
-    setSaving(true);
-    setFormStatus(existing ? "変更を保存し、匿名統計を更新しています…" : "ブラウザに保存し、匿名統計へ送信しています…");
+    setSaving(true, !existing);
+    report(existing ? "変更を保存し、匿名統計を更新しています…" : "データを送信しています…");
     try {
       await submitCommunity(record);
       record.shareStatus = "shared";
       record.pendingUpdate = false;
       saveRecords();
+      if (existing) revealRecordId = record.id;
       renderAllLocal();
-      setFormStatus(existing ? "記録と匿名統計を更新しました。" : "記録を保存し、匿名統計へ提供しました。公開統計には1件目から表示されます。", "success");
+      report(existing ? "記録と匿名統計を更新しました。" : "記録を保存し、統計へ提供しました。公開統計には1件目から表示されます。", "success");
       await Promise.all([fetchShoeCatalog(), fetchCommunityStats()]);
     } catch (error) {
-      setFormStatus(`${error.message} ブラウザ内の記録は保存されています。`, "error");
+      report(`${error.message} ブラウザ内の記録は保存されています。`, "error");
     } finally {
       setSaving(false);
+      if (existing) recordActionButtons.get(record.id)?.edit.focus({ preventScroll: true });
     }
+  }
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    await saveRecordChanges({ manufacturer: selectedManufacturer(),
+      modelName: modelSelect.value === CUSTOM_OPTION ? customModel.value : modelSelect.value,
+      lifecycle: lifecycleSelect.value, distance: document.getElementById("distance").value,
+      pairLabel: document.getElementById("pair-label").value });
   });
 
   clearAllButton.addEventListener("click", () => {
     if (isSaving) return;
     if (!window.confirm("このブラウザ内の記録をすべて削除します。よろしいですか？")) return;
     records = [];
+    editingRecordId = null;
+    recordEditDraft = null;
+    recordFeedback.clear();
     saveRecords();
     resetRecordForm();
     renderAllLocal();
@@ -901,6 +1245,23 @@ import * as shoeNames from "{{ '/assets/js/shoe-names.mjs' | relative_url }}";
   });
   communitySearch.addEventListener("input", renderCommunityView);
 
+  function selectRecordTab(view, focus = false) {
+    recordView = view;
+    renderRecords();
+    if (focus) (view === "active" ? recordActiveTab : recordRetiredTab).focus();
+  }
+  [recordActiveTab, recordRetiredTab].forEach((tab, index) => {
+    tab.addEventListener("click", () => selectRecordTab(index === 0 ? "active" : "retired"));
+    tab.addEventListener("keydown", (event) => {
+      const next = event.key === "Home" ? 0 : event.key === "End" ? 1
+        : event.key === "ArrowRight" || event.key === "ArrowLeft" ? 1 - index : null;
+      if (next === null) return;
+      event.preventDefault();
+      selectRecordTab(next === 0 ? "active" : "retired", true);
+    });
+  });
+
+  updateLifecycleFields();
   renderAllLocal();
   fetchShoeCatalog();
   fetchCommunityStats();
