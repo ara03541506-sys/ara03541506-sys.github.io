@@ -7,6 +7,17 @@ baseurl: ""
 plugins:
   - jekyll-sitemap
 
+exclude:
+  - supabase
+  - tests
+  - scripts
+  - dist
+
+kutsudoki:
+  accounts_enabled: false
+  app_origin: "https://kutsudoki.celestialchinchilla16.chatgpt.site"
+  blog_origin: "https://ara03541506-sys.github.io"
+
 supabase:
   url: "https://qtdirrbjrecknextfrxk.supabase.co"
   publishable_key: "sb_publishable_aqmW1bvdnRVi-XkIaoZ9Gw_d_fkUJ71"

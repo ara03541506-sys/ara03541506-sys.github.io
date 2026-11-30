@@ -20,7 +20,7 @@ permalink: /app.html
       <span class="app-card__link">ペースを計算する <span aria-hidden="true">↗</span></span>
     </a>
 
-    <a href="{{ '/running/shoe-lifespan.html' | relative_url }}" class="app-card">
+    <a href="{% if site.kutsudoki.app_origin and site.kutsudoki.app_origin != '' %}{{ site.kutsudoki.app_origin | escape }}/running/shoe-lifespan.html{% else %}{{ '/running/shoe-lifespan.html' | relative_url }}{% endif %}" class="app-card">
       <span class="app-card__icon" aria-hidden="true">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9v8a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-2a2 2 0 0 0-1.5-1.9L15 13l-5-6-2 3-5-1Z"/><path d="M3 16h18M11 9l-2 2M13 11l-2 2"/></svg>
       </span>

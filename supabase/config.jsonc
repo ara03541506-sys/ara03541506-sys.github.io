@@ -450,6 +450,9 @@
   },
 
   "functions": {
+    "kutsudoki-account": {
+      "verify_jwt": false
+    },
     "submit-shoe-lifespan": {
       "verify_jwt": false
     }

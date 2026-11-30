@@ -1,4 +1,4 @@
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient } from "npm:@supabase/supabase-js@2.120.0";
 import { resolveShoe } from "../../../assets/js/shoe-names.mjs";
 
 const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
@@ -108,7 +108,27 @@ Deno.serve(async (request) => {
 
   let body: SubmissionBody;
   try {
-    body = await request.json();
+    const reader = request.body?.getReader();
+    if (!reader) return jsonResponse({ error: "invalid_json" }, 400, origin);
+    const chunks: Uint8Array[] = [];
+    let size = 0;
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > 8192) {
+        await reader.cancel();
+        return jsonResponse({ error: "request_too_large" }, 413, origin);
+      }
+      chunks.push(value);
+    }
+    const bytes = new Uint8Array(size);
+    let offset = 0;
+    for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+    body = JSON.parse(new TextDecoder().decode(bytes));
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return jsonResponse({ error: "invalid_json" }, 400, origin);
+    }
   } catch {
     return jsonResponse({ error: "invalid_json" }, 400, origin);
   }
@@ -150,6 +170,15 @@ Deno.serve(async (request) => {
   const supabase = createClient(supabaseUrl, supabaseSecretKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
+
+  // Check the existing submission before any catalog mutation. The save RPC
+  // repeats this check atomically, including for racing first submissions.
+  const { data: existing, error: ownerError } = await supabase.from("shoe_lifespan_submissions")
+    .select("contributor_hash").eq("request_id", body.requestId).maybeSingle();
+  if (ownerError) return jsonResponse({ error: "storage_error" }, 500, origin);
+  if (existing && existing.contributor_hash !== contributorHash) {
+    return jsonResponse({ error: "record_not_owned" }, 403, origin);
+  }
 
   if (manufacturer && modelName) {
     const catalog: { manufacturer: string; modelName: string }[] = [];
@@ -193,7 +222,7 @@ Deno.serve(async (request) => {
 
   const { data: model, error: modelError } = await supabase
     .from("shoe_models")
-    .select("id,canonical_name")
+    .select("id,canonical_name,manufacturer,model_name")
     .eq("normalized_name", shoe.normalizedName)
     .single();
   if (modelError || !model) {
@@ -201,18 +230,9 @@ Deno.serve(async (request) => {
     return jsonResponse({ error: "storage_error" }, 500, origin);
   }
 
-  // Fill structured metadata for an already existing model without changing
-  // its canonical name or ID, so prior submissions stay in the same group.
-  if (manufacturer && modelName) {
-    const { error: metadataError } = await supabase
-      .from("shoe_models")
-      .update({ manufacturer, model_name: modelName })
-      .eq("id", model.id);
-    if (metadataError) {
-      console.error("Model metadata update failed", metadataError.message);
-      return jsonResponse({ error: "storage_error" }, 500, origin);
-    }
-  }
+  // Existing model metadata is canonical. User input cannot overwrite it.
+  manufacturer = model.manufacturer || null;
+  modelName = model.model_name || null;
 
   if (body.action === "save") {
     const { data: saved, error: saveError } = await supabase.rpc("save_shoe_lifespan_submission", {

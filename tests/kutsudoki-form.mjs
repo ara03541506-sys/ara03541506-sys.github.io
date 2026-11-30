@@ -3,11 +3,12 @@ import fs from "node:fs";
 import vm from "node:vm";
 import { webcrypto } from "node:crypto";
 import * as shoeNames from "../assets/js/shoe-names.mjs";
+import { createShoeAccount } from "../assets/js/shoe-account.mjs";
+import { mountShoeAccountUI } from "../assets/js/shoe-account-ui.mjs";
 
 const html = fs.readFileSync(new URL("../_site/running/shoe-lifespan.html", import.meta.url), "utf8");
-const source = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)]
-  .map((match) => match[1]).find((script) => script.includes("shoeLifespanRecordsV2"))
-  .replace(/^import \* as shoeNames from [^\n]+;\s*/m, "");
+const source = fs.readFileSync(new URL("../assets/js/shoe-lifespan-app.mjs", import.meta.url), "utf8")
+  .replace(/^import [^\n]+;\s*/gm, "");
 // API fixtures for behavior tests; the app itself has no bundled shoe list.
 const catalogFixture = [
   { manufacturer: "NIKE", model_name: "Pegasus 41", shoe_name: "NIKE Pegasus 41" },
@@ -22,6 +23,9 @@ assert.ok(!html.includes('id="share-stats"'));
 assert.ok(!html.includes('id="cancel-edit"'));
 assert.ok(!html.includes('id="personal-stats-body"'));
 assert.ok(!html.includes("自分のシューズ集計"));
+assert.ok(!html.includes('id="clear-all"'));
+assert.ok(!html.includes("clearAllButton"));
+assert.ok(!html.includes("自分の記録を全件削除"));
 
 class Element {
   constructor(id = "") {
@@ -59,7 +63,7 @@ class Element {
 }
 
 async function startApp(saved = [], enabled = false, communityStats = [], settings = {}) {
-  const ids = ["record-form", "record-heading", "record-help", "registration-dialog", "open-registration", "close-registration", "lifecycle", "record-tab-active", "record-tab-retired", "record-list-panel", "submit-record", "clear-all", "form-status",
+  const ids = ["record-form", "record-heading", "record-help", "registration-dialog", "open-registration", "close-registration", "lifecycle", "record-tab-active", "record-tab-retired", "record-list-panel", "submit-record", "form-status",
     "records-body", "community-stats-body", "community-status",
     "personal-records-count",
     "community-tab-top", "community-tab-search", "community-stats-panel", "community-search-controls", "community-search",
@@ -75,14 +79,20 @@ async function startApp(saved = [], enabled = false, communityStats = [], settin
   const sent = [];
   const requests = [];
   const warnings = [];
+  let accountActions;
   elements["record-form"].reset = () => {
     for (const id of ["manufacturer", "shoe-name", "custom-manufacturer", "custom-shoe-name", "distance", "pair-label"]) elements[id].value = "";
     elements.lifecycle.value = "active";
   };
   const context = vm.createContext({
-    shoeNames,
+    shoeNames, URL, TextEncoder,
+    createShoeAccount: settings.accountApi ? () => settings.accountApi : createShoeAccount,
+    mountShoeAccountUI: settings.accountApi ? (options) => {
+      accountActions = options;
+      return { setBusy() {}, update() {}, async start() {} };
+    } : mountShoeAccountUI,
     console: { ...console, warn: (...args) => warnings.push(args) }, crypto: webcrypto,
-    window: { crypto: webcrypto, confirm: () => true, matchMedia: () => ({ matches: settings.mobile === true }) },
+    window: { crypto: webcrypto, matchMedia: () => ({ matches: settings.mobile === true }) },
     document: { querySelector: () => config, getElementById: (id) => elements[id], createElement: (tag) => {
       const element = new Element(); element.tagName = tag.toUpperCase(); return element;
     } },
@@ -119,7 +129,7 @@ async function startApp(saved = [], enabled = false, communityStats = [], settin
     await elements.lifecycle.emit("change");
     await elements["record-tab-retired"].emit("click");
   }
-  return { elements, storage, sent, requests, warnings };
+  return { elements, storage, sent, requests, warnings, accountActions };
 }
 
 function recordItems(elements) {
@@ -972,9 +982,10 @@ assert.equal(personalSummaries(summaryReload.elements)[0].title.textContent, "�
 assert.deepEqual(personalSummaries(summaryReload.elements)[0].values.map((node) => node.textContent), ["1000.0 km", "1000.0 km"]);
 assert.equal(summaryReload.sent.length, 1);
 assert.equal(summaryReload.sent[0].requestId, summaryRecords[0].id);
-await summaryReload.elements["clear-all"].emit("click");
+while (recordItems(summaryReload.elements).length) await recordItems(summaryReload.elements)[0].remove.emit("click");
 assert.equal(personalSummaries(summaryReload.elements).length, 0);
-console.log("PASS: integrated personal summaries appear from two completed pairs, exclude active shoes/other brands/generations, compute odd/even medians, and update after edits, model changes, deletion, reload, retirement and clear-all");
+assert.deepEqual(JSON.parse(summaryReload.storage.get("shoeLifespanRecordsV2")), []);
+console.log("PASS: integrated personal summaries appear from two completed pairs, exclude active shoes/other brands/generations, compute odd/even medians, and update after edits, model changes, deletion, reload, retirement and individual deletion");
 
 const lifespanRanking = [
   { ...referenceStat, shoe_name: "NIKE Vaporfly 3", average_km: 650, sample_count: 99 },
@@ -1083,3 +1094,56 @@ assert.equal(statItems(newMakerApp.elements, "community-stats-body").length, 1);
 assert.equal(statItems(newMakerApp.elements, "community-stats-body")[0].model.textContent, "メーカー不明のシューズ");
 assert.equal(statsErrorApp.elements["community-manufacturers"].children[0].disabled, true);
 console.log("PASS: manufacturer tabs, dependent shoe candidate disclosures, keyword narrowing, clear-on-maker-change, selection retention, new makers from shared catalog, unknown makers and error state");
+
+// Exercise the app's cloud/guest boundary independently of the account dialog.
+const cloudRows=new Map(),cloudAttempts=[];let cloudFailure=false,cloudListFailure=false;
+const cloudApi={signedIn:false,hasSavedSession:false,account:{contributorId:webcrypto.randomUUID()},
+  async listRecords(){if(cloudListFailure)throw new Error("読み込み失敗");return structuredClone([...cloudRows.values()]);},
+  async saveRecord(record){
+    cloudAttempts.push(structuredClone(record));
+    if(cloudFailure)throw new Error("クラウド保存失敗");
+    const old=cloudRows.get(record.id);
+    if((old?.cloudVersion||0)!==(record.cloudVersion||0))throw new Error("競合しています");
+    const row={...record,cloudVersion:(old?.cloudVersion||0)+1};cloudRows.set(row.id,row);return structuredClone(row);
+  },
+  async deleteRecord(record){if(cloudFailure)throw new Error("削除失敗");cloudRows.delete(record.id);},
+};
+const guestCloud={...legacy,id:webcrypto.randomUUID(),manufacturer:"NIKE",modelName:"Pegasus 41",lifecycle:"active",distance:100,createdAt:new Date().toISOString()};
+const cloudApp=await startApp([guestCloud],true,[],{lifecycle:"active",accountApi:cloudApi});
+const ce=cloudApp.elements,originalGuest=cloudApp.storage.get("shoeLifespanRecordsV2");
+assert.equal(recordItems(ce).length,1);
+cloudApi.signedIn=true;await cloudApp.accountActions.onSignIn();
+assert.equal(recordItems(ce).length,0);assert.equal(cloudRows.size,0);assert.equal(cloudApp.sent.length,0);
+await cloudApp.accountActions.onImport();assert.equal(cloudRows.size,1);assert.equal(recordItems(ce).length,1);
+await cloudApp.accountActions.onImport();assert.equal(cloudRows.size,1);assert.equal(cloudApp.sent.length,0);
+assert.equal(cloudApp.storage.get("shoeLifespanRecordsV2"),originalGuest);
+await recordItems(ce)[0].edit.emit("click");getEditor(ce).distance.value="250";
+cloudFailure=true;await getEditor(ce).form.emit("submit");
+assert.equal(cloudRows.get(guestCloud.id).distance,100);assert.equal(getEditor(ce).distance.value,"250");
+assert.ok(getEditor(ce).status.textContent.includes("クラウド保存失敗"));
+cloudFailure=false;await getEditor(ce).form.emit("submit");
+assert.equal(cloudRows.get(guestCloud.id).distance,250);assert.equal(getEditor(ce),null);
+assert.equal(cloudApp.storage.get("shoeLifespanRecordsV2"),originalGuest);
+// Autosaving an identification label also commits only after a cloud success.
+let cloudItem=recordItems(ce)[0];cloudItem.pairLabel.value="クラウドの青";await cloudItem.pairLabel.emit("input");
+cloudFailure=true;await cloudItem.pairLabel.emit("change");assert.equal(cloudRows.get(guestCloud.id).pairLabel,"");
+await recordItems(ce)[0].edit.emit("click");assert.equal(getEditor(ce).pairLabel.value,"クラウドの青");
+cloudFailure=false;await getEditor(ce).form.emit("submit");assert.equal(cloudRows.get(guestCloud.id).pairLabel,"クラウドの青");
+cloudApi.signedIn=false;cloudApp.accountActions.onSignOut();assert.equal(recordItems(ce)[0].distance.textContent,"100.0");
+cloudApi.signedIn=true;cloudListFailure=true;await assert.rejects(cloudApp.accountActions.onSignIn(),/読み込み失敗/);
+assert.equal(recordItems(ce).length,0);assert.equal(ce["submit-record"].disabled,true);
+cloudListFailure=false;await cloudApp.accountActions.onSignIn();assert.equal(recordItems(ce)[0].distance.textContent,"250.0");
+cloudFailure=true;await recordItems(ce)[0].remove.emit("click");assert.equal(recordItems(ce).length,1);assert.equal(cloudRows.size,1);
+cloudFailure=false;await recordItems(ce)[0].remove.emit("click");assert.equal(recordItems(ce).length,0);assert.equal(cloudRows.size,0);
+assert.equal(cloudApp.storage.get("shoeLifespanRecordsV2"),originalGuest);
+ce.manufacturer.value="NIKE";await ce.manufacturer.emit("change");ce["shoe-name"].value="Pegasus 41";ce.distance.value="300";
+cloudFailure=true;await ce["record-form"].emit("submit");const retriedNewId=cloudAttempts.at(-1).id;
+assert.equal(ce.distance.value,"300");assert.equal(recordItems(ce).length,0);
+cloudFailure=false;await ce["record-form"].emit("submit");assert.equal(cloudAttempts.at(-1).id,retriedNewId);
+assert.equal(cloudRows.get(retriedNewId).distance,300);assert.equal(cloudApp.sent.length,0);
+await recordItems(ce)[0].edit.emit("click");getEditor(ce).lifecycle.value="retired";getEditor(ce).distance.value="850";
+await getEditor(ce).form.emit("submit");assert.equal(cloudApp.sent.length,1);
+assert.equal(cloudApp.sent[0].clientId,cloudApi.account.contributorId);
+assert.equal(cloudRows.get(retriedNewId).shareStatus,"shared");
+assert.equal(cloudApp.storage.get("shoeLifespanRecordsV2"),originalGuest);
+console.log("PASS: cloud/guest separation, explicit idempotent imports without public submissions, cloud-first edits/labels/deletes, failed-save draft retention, failed-load gating, reload and logout guest restoration");

@@ -40,7 +40,7 @@ const db = {
       } })
     };
     assert.equal(table, "shoe_lifespan_submissions");
-    return { insert: async (row) => {
+    return { select: () => ({ eq: (_column, id) => ({ maybeSingle: async () => ({ data: records.get(id) || null, error: null }) }) }), insert: async (row) => {
       if (records.has(row.request_id)) return { error: { code: "23505" } };
       records.set(row.request_id, row);
       return { error: null };
@@ -54,7 +54,7 @@ const source = fs.readFileSync(new URL("../supabase/functions/submit-shoe-lifesp
   .replace(/^import[^\n]+\n/gm, "");
 const context = vm.createContext({
   Deno: { env: { get: (key) => env[key] }, serve: (callback) => { handler = callback; } },
-  createClient: () => db, resolveShoe, crypto: webcrypto, TextEncoder, Response, console
+  createClient: () => db, resolveShoe, crypto: webcrypto, TextEncoder, TextDecoder, Response, console
 });
 new vm.Script(stripTypeScriptTypes(source)).runInContext(context);
 
@@ -131,3 +131,19 @@ saveFails = false;
 const invalidAction = await submit("NIKE", "Pegasus 41", { action: "delete" });
 assert.equal(invalidAction.response.status, 400);
 console.log("PASS: owned record updates without duplicates, foreign edits denied, moderation preserved, recovery after failed creation, idempotent retries and storage failure");
+
+const snapshot = JSON.stringify([...models]);
+const foreignMetadata = await submit("NIKE Pegasus", "41", { shoeName: "NIKE Pegasus 41", requestId: japanese.requestId,
+  action: "save", clientId: "f16d84bb-5c39-41af-955b-60eed4b676c1" });
+assert.equal(foreignMetadata.response.status, 403);
+assert.equal(JSON.stringify([...models]), snapshot);
+const ownedMetadata = await submit("NIKE Pegasus", "41", { shoeName: "NIKE Pegasus 41", action: "save" });
+assert.equal(ownedMetadata.response.status, 200);
+assert.equal(models.get("nikepegasus41").manufacturer, "NIKE");
+assert.equal(models.get("nikepegasus41").model_name, "Pegasus 41");
+for (const [body, expected] of [["null",400],["[]",400],["{",400],[JSON.stringify({ padding: "x".repeat(9000) }),413]]) {
+  const response = await handler(new Request("https://example.supabase.co/functions/v1/submit-shoe-lifespan", {
+    method:"POST",headers:{Origin:"https://ara03541506-sys.github.io",apikey:"test-public","Content-Type":"application/json"},body }));
+  assert.equal(response.status, expected);
+}
+console.log("PASS: rejected foreign edits have no catalog writes; canonical metadata cannot be overwritten; invalid/oversized bodies are rejected");
