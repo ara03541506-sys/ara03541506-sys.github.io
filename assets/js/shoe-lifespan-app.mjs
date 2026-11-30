@@ -107,7 +107,7 @@ import { mountShoeAccountUI } from "./shoe-account-ui.mjs";
     records = loadRecords(); cloudReady = false; clearPrivateView(); renderAllLocal();
   }
   async function importGuestRecords() {
-    if (!account.signedIn || !cloudReady) throw new Error("先にクラウドの記録を読み込んでください。");
+    if (!account.signedIn || !cloudReady) throw new Error("ブラウザを再読み込みして、データを取得してください。");
     setSaving(true);
     let imported = 0;
     let skipped = 0;
@@ -1087,7 +1087,7 @@ import { mountShoeAccountUI } from "./shoe-account-ui.mjs";
 
   async function saveRecordChanges(values, existing = null, report = setFormStatus) {
     if (isSaving) return;
-    if (account.signedIn && !cloudReady) { report("先にクラウドの記録を読み込んでください。", "error"); return; }
+    if (account.signedIn && !cloudReady) { report("ブラウザを再読み込みして、データを取得してください。", "error"); return; }
     const lifecycle = existing?.lifecycle === "retired" ? "retired"
       : values.lifecycle === "retired" ? "retired" : "active";
     const rawManufacturer = normalizeManufacturer(values.manufacturer);
@@ -1128,7 +1128,7 @@ import { mountShoeAccountUI } from "./shoe-account-ui.mjs";
     if (account.signedIn) {
       candidate.contributionClientId ||= getClientId(candidate);
       setSaving(true, !existing);
-      report("クラウドに保存しています…");
+      report("データを保存しています…");
       try { candidate = await persistRecord(candidate); }
       catch (error) { report(error.message, "error"); setSaving(false); return; }
     }
@@ -1146,7 +1146,7 @@ import { mountShoeAccountUI } from "./shoe-account-ui.mjs";
 
     if (!needsCommunitySave || !COMMUNITY_ENABLED) {
       if (account.signedIn) setSaving(false);
-      report(account.signedIn ? "クラウドに記録を保存しました。" : existing ? "このブラウザの記録を変更しました。" : "このブラウザに記録しました。", "success");
+      report(account.signedIn ? "データを保存しました。" : existing ? "このブラウザの記録を変更しました。" : "このブラウザに記録しました。", "success");
       if (existing) recordActionButtons.get(record.id)?.edit.focus({ preventScroll: true });
       return;
     }
@@ -1162,10 +1162,10 @@ import { mountShoeAccountUI } from "./shoe-account-ui.mjs";
       saveRecords();
       if (existing) revealRecordId = record.id;
       renderAllLocal();
-      report(existing ? "記録と匿名統計を更新しました。" : "記録を保存し、統計へ提供しました。公開統計には1件目から表示されます。", "success");
+      report(existing ? "記録と匿名統計を更新しました。" : "データを提供しました。", "success");
       await Promise.all([fetchShoeCatalog(), fetchCommunityStats()]);
     } catch (error) {
-      report(`${error.message} ${account.signedIn ? "個人の記録はクラウドに保存されています。統計への提供は再試行できます。" : "ブラウザ内の記録は保存されています。"}`, "error");
+      report(`${error.message} ${account.signedIn ? "データは保存されています。統計への提供は再試行できます。" : "ブラウザ内の記録は保存されています。"}`, "error");
     } finally {
       setSaving(false);
       if (existing) recordActionButtons.get(record.id)?.edit.focus({ preventScroll: true });
