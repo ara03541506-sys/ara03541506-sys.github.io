@@ -1144,9 +1144,17 @@ import { mountShoeAccountUI } from "./shoe-account-ui.mjs";
     recordView = lifecycle;
     renderAllLocal();
 
+    const reportSaved = (message, type = "success") => {
+      report(message, type);
+      if (existing) return;
+      revealRecordId = record.id;
+      setRecordFeedback(record.id, message, type);
+      if (registrationDialog.open) registrationDialog.close();
+    };
+
     if (!needsCommunitySave || !COMMUNITY_ENABLED) {
       if (account.signedIn) setSaving(false);
-      report(account.signedIn ? "データを保存しました。" : existing ? "このブラウザの記録を変更しました。" : "このブラウザに記録しました。", "success");
+      reportSaved(account.signedIn ? "データを保存しました。" : existing ? "このブラウザの記録を変更しました。" : "このブラウザに記録しました。");
       if (existing) recordActionButtons.get(record.id)?.edit.focus({ preventScroll: true });
       return;
     }
@@ -1162,10 +1170,10 @@ import { mountShoeAccountUI } from "./shoe-account-ui.mjs";
       saveRecords();
       if (existing) revealRecordId = record.id;
       renderAllLocal();
-      report(existing ? "記録と匿名統計を更新しました。" : "データを提供しました。", "success");
+      reportSaved(existing ? "記録と匿名統計を更新しました。" : "データを提供しました。");
       await Promise.all([fetchShoeCatalog(), fetchCommunityStats()]);
     } catch (error) {
-      report(`${error.message} ${account.signedIn ? "データは保存されています。統計への提供は再試行できます。" : "ブラウザ内の記録は保存されています。"}`, "error");
+      reportSaved(`${error.message} ${account.signedIn ? "データは保存されています。統計への提供は再試行できます。" : "ブラウザ内の記録は保存されています。"}`, "error");
     } finally {
       setSaving(false);
       if (existing) recordActionButtons.get(record.id)?.edit.focus({ preventScroll: true });
