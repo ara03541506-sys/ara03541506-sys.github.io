@@ -155,4 +155,3 @@ requests=[event['params']['request']['url'] for event in events if event.get('me
 assert all(url.startswith(('http://127.0.0.1:4002/','data:')) for url in requests),requests
 print('PASS: real-browser registration, one-time recovery display, import, failed/successful inline edits, tab-close login restoration, recovery, logout, responsive dialogs and no third-party network requests (mock backend).')
 s.close()
-
