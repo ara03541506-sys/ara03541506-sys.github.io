@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" fill="none">
+  <title>KutsuDokiの文字と緑の靴・メーターのイラスト</title>
+  <defs>
+    <linearGradient id="background" x1="0" y1="0" x2="1200" y2="630" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#f5fff9"/>
+      <stop offset="1" stop-color="#e0f3e9"/>
+    </linearGradient>
+    <linearGradient id="tile" x1="430" y1="210" x2="770" y2="550" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#078767"/>
+      <stop offset="1" stop-color="#00613e"/>
+    </linearGradient>
+    <filter id="shadow" x="340" y="155" width="520" height="460" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="15" stdDeviation="18" flood-color="#005b37" flood-opacity=".18"/>
+    </filter>
+  </defs>
+  <path fill="url(#background)" d="M0 0h1200v630H0z"/>
+  <text x="600" y="133" text-anchor="middle" fill="#07482c" font-family="-apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="84" font-weight="800" letter-spacing="-3">KutsuDoki</text>
+  <rect x="430" y="210" width="340" height="340" rx="72" fill="url(#tile)" filter="url(#shadow)"/>
+  <g transform="translate(470 250) scale(2.6)" stroke="#58eab2">
+    <circle cx="50" cy="50" r="43" stroke-width="7" opacity=".18"/>
+    <circle cx="50" cy="50" r="43" stroke-width="7" stroke-linecap="round" stroke-dasharray="205 271" transform="rotate(-90 50 50)"/>
+    <path d="M30 43v17a4 4 0 0 0 4 4h34a3 3 0 0 0 3-3v-4a5 5 0 0 0-4-5l-10-3-11-13-5 8-11-1ZM30 57h41M49 40l-5 5M54 46l-5 5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>
