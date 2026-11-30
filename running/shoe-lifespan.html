@@ -12,9 +12,13 @@ body_class: kutsudoki-page
   data-supabase-publishable-key="{{ site.supabase.publishable_key | default: '' | escape }}"
 >
   <header class="shoe-tool__hero bg-white rounded-2xl shadow p-5 sm:p-7">
-    <div class="shoe-tool__hero-icon" aria-hidden="true"><i class="fa-solid fa-shoe-prints"></i></div>
+    <div class="shoe-tool__topbar">
+      <h1 class="text-2xl sm:text-3xl font-bold mt-2">KutsuDoki<span class="shoe-tool__reading">クツドキ</span></h1>
+      <button id="open-registration" class="shoe-tool__register-button" type="button" aria-haspopup="dialog" aria-controls="registration-dialog" aria-expanded="false"><span aria-hidden="true">＋</span>シューズを登録</button>
+    </div>
+    <div class="shoe-tool__hero-panel">
+    <div class="shoe-tool__hero-copy">
     <p class="text-xs font-bold tracking-widest text-orange-600 uppercase">Gear mileage log</p>
-    <h1 class="text-2xl sm:text-3xl font-bold mt-2">KutsuDoki<span class="shoe-tool__reading">クツドキ</span></h1>
     <p class="shoe-tool__tagline">その一足の、替えどきを。</p>
     <p class="text-sm text-gray-600 mt-3 leading-relaxed">
       KutsuDoki（クツドキ）は、ランニングシューズの替えどきをお知らせします。<br>
@@ -24,8 +28,15 @@ body_class: kutsudoki-page
       シューズの記録は統計に利用しています<br>
       <a href="{{ '/running/privacypolicy.html' | relative_url }}">プライバシーポリシー</a>
     </p>
+    </div>
+    <div class="shoe-tool__hero-orbit" aria-hidden="true">
+      <svg viewBox="0 0 100 100" fill="none"><circle cx="50" cy="50" r="43" stroke="currentColor" stroke-width="7" opacity=".18"/><circle cx="50" cy="50" r="43" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-dasharray="205 271" transform="rotate(-90 50 50)"/><path d="M30 43v17a4 4 0 0 0 4 4h34a3 3 0 0 0 3-3v-4a5 5 0 0 0-4-5l-10-3-11-13-5 8-11-1ZM30 57h41M49 40l-5 5M54 46l-5 5" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </div>
+    </div>
   </header>
 
+  <dialog id="registration-dialog" class="shoe-tool__registration" aria-labelledby="record-heading" aria-describedby="record-help">
+    <button id="close-registration" class="shoe-tool__close-registration" type="button" aria-label="閉じる"><span aria-hidden="true">×</span></button>
   <section class="bg-white rounded-2xl shadow p-5 sm:p-7" aria-labelledby="record-heading">
     <h2 id="record-heading" class="text-xl font-semibold">シューズを登録</h2>
     <p id="record-help" class="text-sm text-gray-600 mt-2">使用中のシューズと現在の走行距離を登録してください。</p>
@@ -103,6 +114,7 @@ body_class: kutsudoki-page
       <p id="form-status" class="sm:col-span-3 text-sm" role="status" aria-live="polite"></p>
     </form>
   </section>
+  </dialog>
 
   <section class="bg-white rounded-2xl shadow p-5 sm:p-7" aria-labelledby="personal-records-heading">
     <h2 id="personal-records-heading" class="shoe-tool__collection-heading text-xl font-semibold"><span>自分の記録</span><span id="personal-records-count" class="shoe-tool__panel-count">0件</span></h2>
@@ -113,12 +125,6 @@ body_class: kutsudoki-page
     <div id="record-list-panel" role="tabpanel" aria-labelledby="record-tab-active" tabindex="0">
       <div id="records-body" class="shoe-tool__shoe-list"></div>
     </div>
-  </section>
-
-  <section class="bg-white rounded-2xl shadow p-5 sm:p-7" aria-labelledby="personal-stats-heading">
-    <h2 id="personal-stats-heading" class="shoe-tool__collection-heading text-xl font-semibold"><span>自分のシューズ集計</span><span id="personal-stats-count" class="shoe-tool__panel-count">0種類</span></h2>
-    <p class="text-xs text-gray-500 mt-2">使い終えたシューズの距離を集計します。</p>
-    <div id="personal-stats-body" class="shoe-tool__shoe-list"></div>
   </section>
 
   <section class="bg-white rounded-2xl shadow p-5 sm:p-7" aria-labelledby="community-stats-heading">
@@ -159,6 +165,18 @@ import * as shoeNames from "{{ '/assets/js/shoe-names.mjs' | relative_url }}";
   const CUSTOM_OPTION = "__custom__";
 
   const form = document.getElementById("record-form");
+  const registrationDialog = document.getElementById("registration-dialog");
+  const openRegistration = document.getElementById("open-registration");
+  const closeRegistration = document.getElementById("close-registration");
+  openRegistration.addEventListener("click", () => {
+    if (!registrationDialog.open) registrationDialog.showModal();
+    openRegistration.setAttribute("aria-expanded", "true");
+  });
+  closeRegistration.addEventListener("click", () => registrationDialog.close());
+  registrationDialog.addEventListener("close", () => {
+    openRegistration.setAttribute("aria-expanded", "false");
+    openRegistration.focus({ preventScroll: true });
+  });
   const submitButton = document.getElementById("submit-record");
   const recordHelp = document.getElementById("record-help");
   const lifecycleSelect = document.getElementById("lifecycle");
@@ -168,9 +186,7 @@ import * as shoeNames from "{{ '/assets/js/shoe-names.mjs' | relative_url }}";
   const clearAllButton = document.getElementById("clear-all");
   const formStatus = document.getElementById("form-status");
   const recordsBody = document.getElementById("records-body");
-  const personalStatsBody = document.getElementById("personal-stats-body");
   const personalRecordsCount = document.getElementById("personal-records-count");
-  const personalStatsCount = document.getElementById("personal-stats-count");
   const communityStatsBody = document.getElementById("community-stats-body");
   const communityStatus = document.getElementById("community-status");
   const communityRankingScale = document.getElementById("community-ranking-scale");
@@ -207,7 +223,7 @@ import * as shoeNames from "{{ '/assets/js/shoe-names.mjs' | relative_url }}";
   let communityManufacturer;
   let communityManufacturerSignature = "";
   let communityManufacturerButtons = [];
-  const openShoeEntries = { records: new Set(), personal: new Set(), community: new Set() };
+  const openShoeEntries = { records: new Set(), community: new Set() };
 
   function normalizeManufacturer(value) {
     return shoeNames.normalizeManufacturer(value, sharedCatalog);
@@ -689,18 +705,20 @@ import * as shoeNames from "{{ '/assets/js/shoe-names.mjs' | relative_url }}";
     }
     const target = Number(statistic.average_km);
     const percent = Math.max(0, record.distance / target * 100);
-    const roundedPercent = Math.round(percent);
+    // Keep a just-below-boundary value from displaying as 80% or 100%.
+    const displayedPercent = Math.floor(percent * 10 + 1e-9) / 10;
     fill.style.width = `${Math.min(percent, 100)}%`;
     track.setAttribute("role", "meter");
     track.setAttribute("aria-label", `${shoe.modelName}の平均寿命に対する走行距離`);
     track.setAttribute("aria-valuemin", "0");
     track.setAttribute("aria-valuemax", "100");
     track.setAttribute("aria-valuenow", String(Math.min(percent, 100)));
-    track.setAttribute("aria-valuetext", `平均寿命${toKm(target)}に対して${toKm(record.distance)}、${roundedPercent}%`);
+    track.setAttribute("aria-valuetext", `平均寿命${toKm(target)}に対して${toKm(record.distance)}、${displayedPercent}%`);
     if (percent >= 100) meter.className += " is-over";
+    else if (percent >= 80) meter.className += " is-near";
     const caption = document.createElement("div");
     caption.className = "shoe-tool__lifespan-caption";
-    caption.appendChild(personalText("strong", "", `平均の${roundedPercent}%`));
+    caption.appendChild(personalText("strong", "", `平均の${displayedPercent}%`));
     caption.appendChild(personalText("span", "", `平均寿命 ${toKm(target)}（${statistic.sample_count}件）`));
     meter.appendChild(caption);
     const difference = Math.round((target - record.distance) * 10) / 10;
@@ -722,7 +740,7 @@ import * as shoeNames from "{{ '/assets/js/shoe-names.mjs' | relative_url }}";
     distance.appendChild(personalText("strong", "", Number(record.distance).toFixed(1)));
     distance.appendChild(personalText("span", "", "km"));
     card.appendChild(distance);
-    if (record.lifecycle === "active") card.appendChild(createLifespanMeter(record));
+    card.appendChild(createLifespanMeter(record));
     const label = document.createElement("label");
     label.className = "shoe-tool__card-pair";
     label.hidden = editingRecordId === record.id;
@@ -791,6 +809,13 @@ import * as shoeNames from "{{ '/assets/js/shoe-names.mjs' | relative_url }}";
       return;
     }
     const groups = new Map();
+    const completedByShoe = new Map();
+    records.filter((record) => record.lifecycle === "retired").forEach((record) => {
+      const key = shoeGroupKey(shoeParts(record));
+      const values = completedByShoe.get(key) || [];
+      values.push(record.distance);
+      completedByShoe.set(key, values);
+    });
     visibleRecords.forEach((record) => {
       const shoe = shoeParts(record);
       const key = shoeGroupKey(shoe);
@@ -805,6 +830,15 @@ import * as shoeNames from "{{ '/assets/js/shoe-names.mjs' | relative_url }}";
         openShoeEntries.records.add(key);
       }
       pairs.forEach((record) => cards.appendChild(createRecordCard(record)));
+      const completedDistances = completedByShoe.get(key) || [];
+      if (completedDistances.length >= 2) {
+        const summary = createStatCard({ modelName: `使い終えた${completedDistances.length}足の集計` }, [
+          ["平均", toKm(average(completedDistances)), true],
+          ["中央値", toKm(median(completedDistances)), true]
+        ]);
+        summary.className += " shoe-tool__personal-summary";
+        entry.appendChild(summary);
+      }
       recordsBody.appendChild(entry);
     });
     revealRecordId = null;
@@ -815,39 +849,8 @@ import * as shoeNames from "{{ '/assets/js/shoe-names.mjs' | relative_url }}";
     }
   }
 
-  function renderPersonalStats() {
-    rememberOpenShoes(personalStatsBody, "personal");
-    personalStatsBody.innerHTML = "";
-    const groups = new Map();
-    records.filter((record) => record.lifecycle === "retired").forEach((record) => {
-      const shoe = shoeParts(record);
-      const key = shoeGroupKey(shoe);
-      const group = groups.get(key) || { ...shoe, values: [] };
-      group.values.push(record.distance);
-      groups.set(key, group);
-    });
-    personalStatsCount.textContent = `${groups.size}種類`;
-    if (groups.size === 0) {
-      personalStatsBody.appendChild(personalText("p", "shoe-tool__cards-empty", "集計対象がありません。"));
-      return;
-    }
-    [...groups.keys()].sort((a, b) => a.localeCompare(b, "ja")).forEach((key) => {
-      const { manufacturer, modelName, values } = groups.get(key);
-      const shoe = { manufacturer, modelName };
-      const { entry, cards } = createShoeEntry(shoe, key, "personal");
-      cards.appendChild(createStatCard(shoe, [
-        ["メーカー", manufacturer || "未設定", false],
-        ["件数", `${values.length}件`, false],
-        ["平均", toKm(average(values)), true],
-        ["中央値", toKm(median(values)), true]
-      ]));
-      personalStatsBody.appendChild(entry);
-    });
-  }
-
   function renderAllLocal() {
     renderRecords();
-    renderPersonalStats();
     refreshManufacturers();
     refreshModels(true);
   }
