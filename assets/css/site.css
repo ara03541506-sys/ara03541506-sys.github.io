@@ -140,6 +140,48 @@ a { transition: color .18s ease, background-color .18s ease, border-color .18s e
 .kutsudoki-page .site-footer a:hover { color: #13755a; }
 .shoe-tool { background:rgba(243,252,247,.85); border:1px solid rgba(255,255,255,.85); border-radius:36px; box-shadow:0 22px 60px rgba(12,75,48,.12),0 3px 12px rgba(12,75,48,.04); margin:32px auto 64px; max-width:960px; padding:32px !important; width:calc(100% - 40px); }
 .shoe-tool > section { background:transparent; border:0; border-radius:0 !important; box-shadow:none !important; padding:0 !important; margin-top:32px !important; }
+.shoe-tool > .shoe-tool__featured { --featured-accent:#57edb3; background:linear-gradient(130deg,#078768,#005634); border:1px solid #11845e; border-radius:28px !important; box-shadow:0 14px 28px rgba(0,83,48,.18) !important; color:#fff; display:grid; gap:14px 24px; grid-template-columns:minmax(0,1fr) minmax(160px,230px); grid-template-areas:"eyebrow ring" "title ring" "distance ring" "status ring" "reference reference"; overflow:hidden; padding:28px !important; }
+.shoe-tool__featured-eyebrow { background:rgba(152,255,203,.17); border-radius:8px; color:#c4ffdf; font-size:.875rem; font-weight:700; grid-area:eyebrow; justify-self:start; line-height:1.5; padding:3px 9px; }
+.shoe-tool .shoe-tool__featured-title { color:#fff; font-family:inherit; font-size:clamp(1.1rem,3.4vw,1.65rem); font-weight:750; grid-area:title; line-height:1.4; margin:0; min-width:0; overflow-wrap:anywhere; }
+.shoe-tool__featured-pair { color:#bfead7; display:block; font-size:.875rem; font-weight:500; margin-top:5px; }
+.shoe-tool__featured-distance { grid-area:distance; margin:4px 0 0; min-width:0; }
+.shoe-tool__featured-distance > span:first-child { display:block; font-size:1rem; font-weight:650; line-height:1.6; }
+.shoe-tool__featured-distance-value { align-items:baseline; display:flex; gap:7px; line-height:1.1; margin-top:2px; white-space:nowrap; }
+.shoe-tool__featured-distance-value strong { font-size:clamp(3rem,8.4vw,4.6rem); font-variant-numeric:tabular-nums; font-weight:800; letter-spacing:-.045em; }
+.shoe-tool__featured-distance-value > span { font-size:1.5rem; font-weight:750; }
+.shoe-tool__featured.is-long-distance .shoe-tool__featured-distance-value strong { font-size:clamp(1.7rem,6.8vw,3.2rem); }
+.shoe-tool__featured-status { align-items:center; background:#9bf4c3; border-radius:999px; color:#075736; display:flex; font-size:.95rem; font-weight:750; gap:8px; grid-area:status; justify-self:start; line-height:1.5; margin:0; max-width:100%; padding:7px 13px; }
+.shoe-tool__featured-status::before { align-items:center; border:2px solid currentColor; border-radius:50%; content:"✓"; display:inline-flex; flex-shrink:0; font-size:.75rem; height:20px; justify-content:center; line-height:1; width:20px; }
+.shoe-tool__featured.is-near { --featured-accent:#ffcf66; }
+.shoe-tool__featured.is-near .shoe-tool__featured-status { background:#ffcf66; color:#754408; }
+.shoe-tool__featured.is-over { --featured-accent:#ff9690; }
+.shoe-tool__featured.is-over .shoe-tool__featured-status { background:#ffd0cb; color:#8c271e; }
+.shoe-tool__featured.is-near .shoe-tool__featured-status::before, .shoe-tool__featured.is-over .shoe-tool__featured-status::before { content:"!"; }
+.shoe-tool__featured-meter { align-self:center; aspect-ratio:1; grid-area:ring; min-width:0; position:relative; width:100%; }
+.shoe-tool__featured-meter svg { display:block; height:100%; width:100%; }
+.shoe-tool__featured-ring-track { stroke:rgba(132,240,183,.16); }
+.shoe-tool__featured-ring-fill { stroke:var(--featured-accent); }
+.shoe-tool__featured-percent { align-items:baseline; display:flex; gap:2px; justify-content:center; left:50%; line-height:1; margin:0; position:absolute; top:50%; transform:translate(-50%,-50%); white-space:nowrap; }
+.shoe-tool__featured-percent strong { font-size:clamp(1.8rem,4.8vw,3.5rem); font-variant-numeric:tabular-nums; font-weight:800; letter-spacing:-.04em; }
+.shoe-tool__featured-percent > span { font-size:1.4rem; font-weight:750; }
+.shoe-tool__featured-meter.is-long-percent .shoe-tool__featured-percent strong { font-size:clamp(1.1rem,3.7vw,2.2rem); }
+.shoe-tool__featured-reference { border-top:1px solid rgba(196,255,222,.16); color:#d0f1e1; font-size:.875rem; grid-area:reference; line-height:1.7; margin:2px 0 0; overflow-wrap:anywhere; padding-top:12px; }
+@media (max-width:640px) {
+  .shoe-tool > .shoe-tool__featured { border-radius:24px !important; gap:12px 12px; grid-template-columns:minmax(0,1fr) minmax(104px,130px); grid-template-areas:"eyebrow eyebrow" "title title" "distance ring" "status ring" "reference reference"; padding:22px 18px !important; }
+  .shoe-tool__featured-status { font-size:.85rem; gap:5px; padding:6px 9px; }
+  .shoe-tool__featured-distance-value { gap:5px; }
+  .shoe-tool__featured-distance-value > span { font-size:1.15rem; }
+  .shoe-tool__featured-percent strong { font-size:1.9rem; }
+  .shoe-tool__featured-percent > span { font-size:1rem; }
+}
+@media (max-width:380px) {
+  .shoe-tool > .shoe-tool__featured { gap:12px 9px; grid-template-columns:minmax(0,1fr) 104px; padding:20px 15px !important; }
+  .shoe-tool__featured-distance-value strong { font-size:2.7rem; }
+  .shoe-tool__featured-percent strong { font-size:1.65rem; }
+  .shoe-tool__featured-distance > span:first-child { font-size:.875rem; }
+  .shoe-tool__featured-status { font-size:.8rem; }
+  .shoe-tool__featured-status::before { height:17px; width:17px; }
+}
 .shoe-tool__hero { background:transparent !important; border:0; border-radius:0 !important; box-shadow:none !important; padding:0 !important; }
 .shoe-tool__topbar { align-items:center; background:rgba(243,252,247,.97); backdrop-filter:blur(14px); border-bottom:1px solid #dbeee2; box-shadow:0 8px 14px -12px rgba(12,75,48,.25); display:flex; flex-wrap:wrap; gap:16px; justify-content:space-between; margin:-12px 0 0; padding:12px 0; position:sticky; top:env(safe-area-inset-top,0px); z-index:35; }
 .shoe-tool__topbar h1 { color:#07482c; font-family:inherit; font-size:clamp(1.7rem,4vw,2.75rem) !important; font-weight:800; letter-spacing:-.04em; line-height:1.1; margin:0; min-width:0; }

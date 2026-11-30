@@ -66,6 +66,7 @@ async function startApp(saved = [], enabled = false, communityStats = [], settin
   const ids = ["record-form", "record-heading", "record-help", "registration-dialog", "open-registration", "close-registration", "lifecycle", "record-tab-active", "record-tab-retired", "record-list-panel", "submit-record", "form-status",
     "records-body", "community-stats-body", "community-status",
     "personal-records-count",
+    "featured-shoe", "featured-shoe-name", "featured-shoe-pair", "featured-shoe-distance-label", "featured-shoe-remaining", "featured-shoe-status", "featured-shoe-meter", "featured-shoe-progress", "featured-shoe-percentage", "featured-shoe-reference",
     "community-tab-top", "community-tab-search", "community-stats-panel", "community-search-controls", "community-search",
     "community-manufacturers",
     "community-ranking-scale", "community-ranking-maximum",
@@ -1164,3 +1165,70 @@ assert.equal(cloudApp.sent[0].clientId,cloudApi.account.contributorId);
 assert.equal(cloudRows.get(retriedNewId).shareStatus,"shared");
 assert.equal(cloudApp.storage.get("shoeLifespanRecordsV2"),originalGuest);
 console.log("PASS: cloud/guest separation, explicit idempotent imports without public submissions, cloud-first edits/labels/deletes, failed-save draft retention, failed-load gating, reload and logout guest restoration");
+
+const featuredBase={...activeFixture,id:"featured-asics",shoeName:"ASICS NOVABLAST 4",manufacturer:"ASICS",modelName:"NOVABLAST 4",distance:662,pairLabel:"青"};
+const featuredNike={...activeFixture,id:"featured-nike",shoeName:"NIKE Pegasus 41",manufacturer:"NIKE",modelName:"Pegasus 41",distance:750,pairLabel:"白"};
+const featuredStats=[{...referenceStat,shoe_name:"ASICS NOVABLAST 4",average_km:800},{...referenceStat,average_km:1000}];
+const featuredApp=await startApp([featuredBase,featuredNike,
+  {...featuredBase,id:"featured-retired",lifecycle:"retired",distance:800},
+  {...featuredBase,id:"featured-unknown",shoeName:"Other Prototype",manufacturer:"Other",modelName:"Prototype",distance:799.9}],true,featuredStats,{lifecycle:"active"});
+const fe=featuredApp.elements;
+assert.equal(fe["featured-shoe"].hidden,false);
+assert.equal(fe["featured-shoe"].getAttribute("data-record-id"),featuredBase.id);
+assert.equal(fe["featured-shoe-name"].textContent,"ASICS NOVABLAST 4");
+assert.equal(fe["featured-shoe-pair"].textContent,"青");
+assert.equal(fe["featured-shoe-remaining"].textContent,"138");
+assert.equal(fe["featured-shoe-percentage"].textContent,"82.7");
+assert.equal(fe["featured-shoe-status"].textContent,"交換が近い");
+assert.ok(fe["featured-shoe"].className.includes("is-near"));
+assert.equal(fe["featured-shoe-progress"].getAttribute("stroke-dasharray"),"82.75 100");
+assert.ok(fe["featured-shoe-reference"].textContent.includes("800.0 km"));
+await fe["record-tab-retired"].emit("click");
+assert.equal(fe["featured-shoe"].getAttribute("data-record-id"),featuredBase.id);
+await fe["record-tab-active"].emit("click");
+await recordItems(fe).find(item=>item.manufacturer.textContent==="ASICS").edit.emit("click");
+getEditor(fe).distance.value="500";await getEditor(fe).form.emit("submit");
+assert.equal(fe["featured-shoe"].getAttribute("data-record-id"),featuredNike.id);
+assert.equal(fe["featured-shoe-status"].textContent,"余裕あり");
+assert.equal(fe["featured-shoe-percentage"].textContent,"75");
+await recordItems(fe).find(item=>item.manufacturer.textContent==="NIKE").edit.emit("click");
+getEditor(fe).distance.value="1010";await getEditor(fe).form.emit("submit");
+assert.equal(fe["featured-shoe-remaining"].textContent,"10");
+assert.equal(fe["featured-shoe-distance-label"].textContent,"平均寿命を超過");
+assert.equal(fe["featured-shoe-percentage"].textContent,"101");
+assert.ok(fe["featured-shoe"].className.includes("is-over"));
+assert.equal(fe["featured-shoe-progress"].getAttribute("stroke-dasharray"),"100 100");
+assert.equal(fe["featured-shoe-meter"].getAttribute("aria-valuenow"),"100");
+await recordItems(fe).find(item=>item.manufacturer.textContent==="NIKE").remove.emit("click");
+assert.equal(fe["featured-shoe"].getAttribute("data-record-id"),featuredBase.id);
+await recordItems(fe).find(item=>item.manufacturer.textContent==="ASICS").remove.emit("click");
+assert.equal(fe["featured-shoe"].hidden,true);
+assert.equal(fe["featured-shoe-name"].textContent,"");
+assert.equal(featuredApp.sent.length,0);
+for(const [distance,percent,status] of [[0,"0","余裕あり"],[640,"80","交換が近い"],[799.9,"99.9","交換が近い"],[800,"100","交換の目安"]]){
+  const check=await startApp([{...featuredBase,distance}],true,featuredStats,{lifecycle:"active"});
+  assert.equal(check.elements["featured-shoe-percentage"].textContent,percent);
+  assert.equal(check.elements["featured-shoe-status"].textContent,status);
+}
+const multiplePairs=await startApp([featuredBase,{...featuredBase,id:"featured-other-pair",distance:799,pairLabel:"2足目"}],true,featuredStats,{lifecycle:"active"});
+assert.equal(multiplePairs.elements["featured-shoe-pair"].textContent,"2足目");
+const differentGeneration=await startApp([{...featuredBase,shoeName:"ASICS NOVABLAST 5",modelName:"NOVABLAST 5"}],true,featuredStats,{lifecycle:"active"});
+assert.equal(differentGeneration.elements["featured-shoe"].hidden,true);
+const noMean=await startApp([featuredBase],true,[],{lifecycle:"active"});
+assert.equal(noMean.elements["featured-shoe"].hidden,true);
+const failedMean=await startApp([featuredBase],true,featuredStats,{lifecycle:"active",statsFailure:true});
+assert.equal(failedMean.elements["featured-shoe"].hidden,true);
+const ties=await startApp([{...featuredBase,distance:900},{...featuredNike,distance:900}],true,featuredStats,{lifecycle:"active"});
+assert.equal(ties.elements["featured-shoe"].getAttribute("data-record-id"),featuredBase.id);
+cloudApi.signedIn=false;cloudRows.clear();
+cloudRows.set(featuredNike.id,{...featuredNike,distance:995,cloudVersion:1});
+const featuredCloud=await startApp([featuredBase],true,featuredStats,{lifecycle:"active",accountApi:cloudApi});
+assert.equal(featuredCloud.elements["featured-shoe"].getAttribute("data-record-id"),featuredBase.id);
+cloudApi.signedIn=true;await featuredCloud.accountActions.onSignIn();
+assert.equal(featuredCloud.elements["featured-shoe"].getAttribute("data-record-id"),featuredNike.id);
+cloudRows.clear();await featuredCloud.accountActions.onSignIn();
+assert.equal(featuredCloud.elements["featured-shoe"].hidden,true);
+assert.equal(featuredCloud.elements["featured-shoe-name"].textContent,"");
+cloudApi.signedIn=false;featuredCloud.accountActions.onSignOut();
+assert.equal(featuredCloud.elements["featured-shoe"].getAttribute("data-record-id"),featuredBase.id);
+console.log("PASS: featured active pair selected by closest mean distance, same-model pair labels, percentage bands, overdue ring clamping, tab independence, live edits/deletes, missing/error/generation exclusions, deterministic ties and private/guest isolation");

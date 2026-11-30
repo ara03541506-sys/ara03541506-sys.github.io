@@ -43,6 +43,16 @@ import { mountShoeAccountUI } from "./shoe-account-ui.mjs";
   const formStatus = document.getElementById("form-status");
   const recordsBody = document.getElementById("records-body");
   const personalRecordsCount = document.getElementById("personal-records-count");
+  const featuredShoe = document.getElementById("featured-shoe");
+  const featuredName = document.getElementById("featured-shoe-name");
+  const featuredPair = document.getElementById("featured-shoe-pair");
+  const featuredDistanceLabel = document.getElementById("featured-shoe-distance-label");
+  const featuredRemaining = document.getElementById("featured-shoe-remaining");
+  const featuredStatus = document.getElementById("featured-shoe-status");
+  const featuredMeter = document.getElementById("featured-shoe-meter");
+  const featuredProgress = document.getElementById("featured-shoe-progress");
+  const featuredPercentage = document.getElementById("featured-shoe-percentage");
+  const featuredReference = document.getElementById("featured-shoe-reference");
   const communityStatsBody = document.getElementById("community-stats-body");
   const communityStatus = document.getElementById("community-status");
   const communityRankingScale = document.getElementById("community-ranking-scale");
@@ -619,15 +629,60 @@ import { mountShoeAccountUI } from "./shoe-account-ui.mjs";
     return { entry, cards };
   }
 
-  function createLifespanMeter(record) {
-    const shoe = shoeParts(record);
+  function lifespanStatistic(record) {
     const comparableKey = (item) => {
       const name = shoeParts(item);
       return JSON.stringify([nameKey(name.manufacturer), shoeNames.modelKey(name.modelName, name.manufacturer)]);
     };
     const key = comparableKey(record);
-    const statistic = communityStatistics.find((stat) => comparableKey({ shoeName: stat.shoe_name }) === key
+    return communityStatistics.find((stat) => comparableKey({ shoeName: stat.shoe_name }) === key
       && Number(stat.average_km) > 0 && Number.isFinite(Number(stat.average_km)) && Number(stat.sample_count) >= 1);
+  }
+
+  function renderFeaturedShoe() {
+    const candidates = records.filter((record) => record.lifecycle === "active" && Number.isFinite(record.distance) && record.distance >= 0)
+      .map((record) => {
+        const statistic = lifespanStatistic(record);
+        if (!statistic) return null;
+        const target = Number(statistic.average_km);
+        const percent = record.distance / target * 100;
+        return Number.isFinite(percent) ? { record, statistic, target, percent,
+          difference: Math.round((target - record.distance) * 10) / 10 } : null;
+      }).filter(Boolean).sort((a, b) => Math.abs(a.difference) - Math.abs(b.difference)
+        || b.percent - a.percent || a.record.id.localeCompare(b.record.id));
+    const selected = candidates[0];
+    featuredShoe.hidden = !selected;
+    featuredShoe.setAttribute("data-record-id", selected?.record.id || "");
+    if (!selected) {
+      for (const element of [featuredName, featuredPair, featuredDistanceLabel, featuredRemaining, featuredStatus, featuredPercentage, featuredReference]) element.textContent = "";
+      featuredPair.hidden = true;
+      featuredProgress.setAttribute("stroke-dasharray", "0 100");
+      featuredMeter.setAttribute("aria-valuenow", "0");
+      featuredMeter.setAttribute("aria-valuetext", "");
+      return;
+    }
+    const { record, statistic, target, percent, difference } = selected;
+    const shoe = shoeParts(record);
+    const displayedPercent = Math.floor(percent * 10 + 1e-9) / 10;
+    const remaining = Math.abs(difference).toFixed(1).replace(/\.0$/, "");
+    featuredShoe.className = `shoe-tool__featured${percent >= 100 ? " is-over" : percent >= 80 ? " is-near" : ""}${remaining.length >= 4 ? " is-long-distance" : ""}`;
+    featuredName.textContent = `${shoe.manufacturer} ${shoe.modelName}`.trim();
+    featuredPair.textContent = record.pairLabel || "";
+    featuredPair.hidden = !record.pairLabel;
+    featuredDistanceLabel.textContent = difference < 0 ? "平均寿命を超過" : difference === 0 ? "平均寿命に到達" : "あと";
+    featuredRemaining.textContent = remaining;
+    featuredStatus.textContent = percent >= 100 ? "交換の目安" : percent >= 80 ? "交換が近い" : "余裕あり";
+    featuredPercentage.textContent = String(displayedPercent);
+    featuredMeter.className = `shoe-tool__featured-meter${String(displayedPercent).length > 4 ? " is-long-percent" : ""}`;
+    featuredProgress.setAttribute("stroke-dasharray", `${Math.min(percent, 100)} 100`);
+    featuredMeter.setAttribute("aria-valuenow", String(Math.min(percent, 100)));
+    featuredMeter.setAttribute("aria-valuetext", `平均寿命${toKm(target)}に対して${toKm(record.distance)}、${displayedPercent}%`);
+    featuredReference.textContent = `使用距離 ${toKm(record.distance)} / 平均寿命 ${toKm(target)}（${statistic.sample_count}件）`;
+  }
+
+  function createLifespanMeter(record) {
+    const shoe = shoeParts(record);
+    const statistic = lifespanStatistic(record);
     const meter = document.createElement("div");
     meter.className = "shoe-tool__lifespan";
     const track = document.createElement("div");
@@ -727,6 +782,7 @@ import { mountShoeAccountUI } from "./shoe-account-ui.mjs";
   }
 
   function renderRecords() {
+    renderFeaturedShoe();
     const focusedLabelId = [...recordLabelInputs].find(([, input]) => input === document.activeElement)?.[0];
     const labelSelection = focusedLabelId ? [document.activeElement.selectionStart, document.activeElement.selectionEnd] : null;
     recordLabelInputs.clear();
