@@ -1220,6 +1220,18 @@ const failedMean=await startApp([featuredBase],true,featuredStats,{lifecycle:"ac
 assert.equal(failedMean.elements["featured-shoe"].hidden,true);
 const ties=await startApp([{...featuredBase,distance:900},{...featuredNike,distance:900}],true,featuredStats,{lifecycle:"active"});
 assert.equal(ties.elements["featured-shoe"].getAttribute("data-record-id"),featuredBase.id);
+// Choose by remaining percentage, even when another shoe has fewer km left.
+const ratioStats=[{...referenceStat,shoe_name:"ASICS NOVABLAST 4",average_km:400},{...referenceStat,average_km:2000}];
+const byPercentage=await startApp([{...featuredBase,distance:300},{...featuredNike,distance:1600}],true,ratioStats,{lifecycle:"active"});
+assert.equal(byPercentage.elements["featured-shoe"].getAttribute("data-record-id"),featuredNike.id);
+assert.equal(byPercentage.elements["featured-shoe-percentage"].textContent,"80");
+assert.equal(byPercentage.elements["featured-shoe-remaining"].textContent,"400");
+const overduePercentage=await startApp([{...featuredBase,distance:420},{...featuredNike,distance:2800}],true,ratioStats,{lifecycle:"active"});
+assert.equal(overduePercentage.elements["featured-shoe"].getAttribute("data-record-id"),featuredNike.id);
+assert.equal(overduePercentage.elements["featured-shoe-percentage"].textContent,"140");
+assert.ok(overduePercentage.elements["featured-shoe"].className.includes("is-over"));
+const equalPercentage=await startApp([{...featuredNike,distance:1600},{...featuredBase,distance:320}],true,ratioStats,{lifecycle:"active"});
+assert.equal(equalPercentage.elements["featured-shoe"].getAttribute("data-record-id"),featuredBase.id);
 cloudApi.signedIn=false;cloudRows.clear();
 cloudRows.set(featuredNike.id,{...featuredNike,distance:995,cloudVersion:1});
 const featuredCloud=await startApp([featuredBase],true,featuredStats,{lifecycle:"active",accountApi:cloudApi});
@@ -1231,4 +1243,4 @@ assert.equal(featuredCloud.elements["featured-shoe"].hidden,true);
 assert.equal(featuredCloud.elements["featured-shoe-name"].textContent,"");
 cloudApi.signedIn=false;featuredCloud.accountActions.onSignOut();
 assert.equal(featuredCloud.elements["featured-shoe"].getAttribute("data-record-id"),featuredBase.id);
-console.log("PASS: featured active pair selected by closest mean distance, same-model pair labels, percentage bands, overdue ring clamping, tab independence, live edits/deletes, missing/error/generation exclusions, deterministic ties and private/guest isolation");
+console.log("PASS: featured active pair selected by lowest remaining percentage, same-model pair labels, percentage bands, overdue priority/ring clamping, tab independence, live edits/deletes, missing/error/generation exclusions, deterministic ties and private/guest isolation");

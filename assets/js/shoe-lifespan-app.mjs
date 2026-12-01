@@ -648,8 +648,8 @@ import { mountShoeAccountUI } from "./shoe-account-ui.mjs";
         const percent = record.distance / target * 100;
         return Number.isFinite(percent) ? { record, statistic, target, percent,
           difference: Math.round((target - record.distance) * 10) / 10 } : null;
-      }).filter(Boolean).sort((a, b) => Math.abs(a.difference) - Math.abs(b.difference)
-        || b.percent - a.percent || a.record.id.localeCompare(b.record.id));
+      }).filter(Boolean).sort((a, b) => b.percent - a.percent
+        || a.record.id.localeCompare(b.record.id));
     const selected = candidates[0];
     featuredShoe.hidden = !selected;
     featuredShoe.setAttribute("data-record-id", selected?.record.id || "");

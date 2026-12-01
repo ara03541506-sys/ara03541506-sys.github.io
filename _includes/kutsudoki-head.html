@@ -1,7 +1,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src {{ site.supabase.url | escape }}; base-uri 'none'; form-action 'self'; object-src 'none'; frame-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; connect-src {{ site.supabase.url | escape }}; base-uri 'none'; form-action 'self'; object-src 'none'; frame-src 'none'">
 {% assign card_image = page.image | default: '/images/kutsudoki-share-v2.png' | absolute_url %}
 <title>{{ page.title | escape }}</title>
 <meta name="description" content="{{ page.description | escape }}">
@@ -20,6 +20,10 @@
 <meta name="twitter:description" content="{{ page.description | escape }}">
 <meta name="twitter:image" content="{{ card_image }}">
 {% if page.image_alt %}<meta name="twitter:image:alt" content="{{ page.image_alt | escape }}">{% endif %}
-<link rel="icon" type="image/png" href="{{ '/images/favicon.png' | relative_url }}">
+<link rel="icon" type="image/png" sizes="192x192" href="{{ '/images/kutsudoki-icon-192.png' | relative_url }}">
+<link rel="apple-touch-icon" sizes="180x180" href="{{ '/images/kutsudoki-icon-180.png' | relative_url }}">
+<link rel="manifest" href="{{ '/kutsudoki.webmanifest' | relative_url }}">
+<meta name="apple-mobile-web-app-title" content="KutsuDoki">
+<meta name="theme-color" content="#078767">
 <link rel="stylesheet" href="{{ '/assets/css/tailwind.min.css' | relative_url }}">
 <link rel="stylesheet" href="{{ '/assets/css/site.css' | relative_url }}">

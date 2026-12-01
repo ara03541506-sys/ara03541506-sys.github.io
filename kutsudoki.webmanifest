@@ -1,0 +1,15 @@
+{
+  "id": "/running/shoe-lifespan.html",
+  "name": "KutsuDoki（クツドキ）",
+  "short_name": "KutsuDoki",
+  "lang": "ja",
+  "start_url": "/running/shoe-lifespan.html",
+  "scope": "/running/",
+  "display": "standalone",
+  "background_color": "#e8f5ef",
+  "theme_color": "#078767",
+  "icons": [
+    { "src": "/images/kutsudoki-icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/images/kutsudoki-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

@@ -17,12 +17,15 @@ FILES = [
     "assets/js/shoe-names.mjs", "assets/js/shoe-account.mjs",
     "assets/js/shoe-account-ui.mjs", "assets/js/shoe-lifespan-app.mjs",
     "images/favicon.png", "images/kutsudoki-share-v2.png",
+    "images/kutsudoki-icon-180.png", "images/kutsudoki-icon-192.png", "images/kutsudoki-icon-512.png",
+    "kutsudoki.webmanifest",
 ]
 
 def build_worker(output):
     """Serve the same public bytes with real HTTP framing restrictions."""
     types = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8",
-             ".mjs": "text/javascript; charset=utf-8", ".png": "image/png"}
+             ".mjs": "text/javascript; charset=utf-8", ".png": "image/png",
+             ".webmanifest": "application/manifest+json; charset=utf-8"}
     names = [*FILES, "index.html", "running/privacypolicy.html"]
     assets = {"/" + name: {
         "type": types[Path(name).suffix],

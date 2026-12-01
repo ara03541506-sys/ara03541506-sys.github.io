@@ -54,7 +54,7 @@ for (const entry of names) {
     const response = await built.fetch(new Request(origin + route, { method }));
     assertProtected(response);
     assert.equal(response.status, 200, route);
-    assert.match(response.headers.get("Content-Type"), /^(text\/(html|css|javascript); charset=utf-8|image\/png)$/);
+    assert.match(response.headers.get("Content-Type"), /^(text\/(html|css|javascript); charset=utf-8|image\/png|application\/manifest\+json; charset=utf-8)$/);
     assert.deepEqual(Buffer.from(await response.arrayBuffer()), method === "GET" ? await readFile(filename) : Buffer.alloc(0), route);
   }
   checked++;
@@ -65,5 +65,22 @@ for (const route of ["/", "/index", "/running/shoe-lifespan", "/running/privacyp
   assert.equal(response.status, 200, route);
   assert.match(await response.text(), /<!DOCTYPE html>/i);
 }
-assert.equal(checked, 11, "Only public, allowlisted app files should be served");
+const manifestResponse = await built.fetch(new Request(origin + "/kutsudoki.webmanifest"));
+assertProtected(manifestResponse);
+const manifest = await manifestResponse.json();
+assert.equal(manifest.name, "KutsuDoki（クツドキ）");
+assert.equal(manifest.start_url, "/running/shoe-lifespan.html");
+assert.equal((await built.fetch(new Request(origin + manifest.start_url))).status, 200);
+for (const icon of [...manifest.icons, { src: "/images/kutsudoki-icon-180.png", sizes: "180x180" }]) {
+  const response = await built.fetch(new Request(origin + icon.src));
+  assert.equal(response.headers.get("Content-Type"), "image/png");
+  const png = Buffer.from(await response.arrayBuffer());
+  assert.deepEqual(png.subarray(0, 8), Buffer.from([137,80,78,71,13,10,26,10]));
+  assert.equal(`${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`, icon.sizes);
+}
+const html = await (await built.fetch(new Request(origin))).text();
+assert.match(html, /rel="apple-touch-icon" sizes="180x180" href="\/images\/kutsudoki-icon-180.png"/);
+assert.match(html, /rel="manifest" href="\/kutsudoki.webmanifest"/);
+assert.match(html, /manifest-src 'self'/);
+assert.equal(checked, 15, "Only public, allowlisted app files should be served");
 console.log(`Embedding protection, direct links, GET/HEAD and ${checked} unchanged public assets passed`);
