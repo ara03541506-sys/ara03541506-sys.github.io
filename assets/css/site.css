@@ -300,6 +300,21 @@ html:has(.shoe-tool__registration[open]) { overflow:hidden; scrollbar-gutter:sta
 .shoe-tool__stats-tabs [role="tab"]:hover { color:#0d6049; }
 .shoe-tool__stats-tabs [role="tab"]:focus-visible, .shoe-tool [role="tabpanel"]:focus-visible { outline:3px solid #13755a; outline-offset:3px; }
 .shoe-tool__stats-search { margin:20px 0 12px; }
+.shoe-tool__search-lock { border:1px solid #d5e7dc; border-radius:24px; margin-top:20px; overflow:hidden; position:relative; }
+.shoe-tool__search-lock-preview { display:grid; filter:blur(6px); gap:18px; opacity:.55; padding:22px; pointer-events:none; user-select:none; }
+.shoe-tool__search-lock-chips { display:flex; flex-wrap:wrap; gap:10px; }
+.shoe-tool__search-lock-chips span { background:#fff; border:1px solid #c9ded3; border-radius:9px; padding:10px 18px; }
+.shoe-tool__search-lock-placeholder { background:#fff; border:1px solid #e6f1e9; border-radius:20px; display:grid; gap:12px; padding:20px; }
+.shoe-tool__search-lock-placeholder span { color:#6a8175; font-size:.8rem; }
+.shoe-tool__search-lock-placeholder strong { color:#103c2b; font-size:1.1rem; }
+.shoe-tool__search-lock-placeholder i { background:linear-gradient(90deg,#078755 70%,#edf5ef 70%); border-radius:999px; height:12px; }
+.shoe-tool__search-lock-overlay { align-items:center; display:flex; inset:0; justify-content:center; padding:18px; position:absolute; }
+.shoe-tool__search-lock-notice { background:rgba(255,255,255,.97); border:1px solid #c9e3d5; border-radius:20px; box-shadow:0 8px 24px rgba(12,75,48,.1); color:#18563c; display:grid; gap:14px; justify-items:center; max-width:100%; padding:24px 18px; text-align:center; }
+.shoe-tool__search-lock-notice p { font-size:.875rem; font-weight:650; line-height:1.8; margin:0; overflow-wrap:anywhere; }
+.shoe-tool__unlock-search { background:#08775b; border:1px solid #08775b; border-radius:999px; color:#fff; cursor:pointer; font-size:.875rem; font-weight:700; line-height:1.5; max-width:100%; min-height:44px; padding:11px 18px; }
+.shoe-tool__unlock-search:hover { background:#045b43; }
+.shoe-tool__unlock-search:focus-visible { outline:3px solid #13755a; outline-offset:3px; }
+.shoe-tool__unlock-search:disabled { cursor:not-allowed; opacity:.5; }
 .shoe-tool__filter-label { color:#406556; font-size:.875rem; font-weight:600; margin:0 0 8px; }
 .shoe-tool__filter-tabs { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 18px; min-width:0; }
 .shoe-tool__filter-tabs button { background:#fff; border:1px solid #c9ded3; border-radius:9px; color:#466454; cursor:pointer; font-size:.875rem; line-height:1.5; max-width:100%; min-height:44px; min-width:0; overflow-wrap:anywhere; padding:9px 13px; text-align:left; }

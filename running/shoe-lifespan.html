@@ -203,6 +203,20 @@ image_height: 630
       <button id="community-tab-search" type="button" role="tab" aria-selected="false" aria-controls="community-stats-panel" tabindex="-1">シューズを検索</button>
     </div>
     <div id="community-stats-panel" role="tabpanel" aria-labelledby="community-tab-top" tabindex="0">
+      <div id="community-search-lock" class="shoe-tool__search-lock" role="group" aria-labelledby="community-search-lock-title" hidden>
+        <div class="shoe-tool__search-lock-preview" aria-hidden="true">
+          <div class="shoe-tool__search-lock-chips"><span>メーカー</span><span>シューズ</span><span>検索</span></div>
+          <div class="shoe-tool__search-lock-placeholder"><span>シューズの寿命統計</span><strong>平均走行距離</strong><i></i></div>
+          <div class="shoe-tool__search-lock-placeholder"><span>シューズの寿命統計</span><strong>平均走行距離</strong><i></i></div>
+        </div>
+        <div class="shoe-tool__search-lock-overlay">
+          <div class="shoe-tool__search-lock-notice">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3" stroke-linecap="round"/></svg>
+            <p id="community-search-lock-title">使い終えたシューズを1足登録すると、<br>すべてのシューズを検索できます。</p>
+            <button id="community-unlock-registration" class="shoe-tool__unlock-search" type="button">使い終えたシューズを登録</button>
+          </div>
+        </div>
+      </div>
       <div id="community-search-controls" class="shoe-tool__stats-search" hidden>
         <p id="community-manufacturers-label" class="shoe-tool__filter-label">メーカーを選択</p>
         <div id="community-manufacturers" class="shoe-tool__filter-tabs" role="group" aria-labelledby="community-manufacturers-label"></div>

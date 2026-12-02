@@ -25,10 +25,11 @@ import { mountShoeAccountUI } from "./shoe-account-ui.mjs";
   const registrationDialog = document.getElementById("registration-dialog");
   const openRegistration = document.getElementById("open-registration");
   const closeRegistration = document.getElementById("close-registration");
-  openRegistration.addEventListener("click", () => {
+  function openRegistrationDialog() {
     if (!registrationDialog.open) registrationDialog.showModal();
     openRegistration.setAttribute("aria-expanded", "true");
-  });
+  }
+  openRegistration.addEventListener("click", openRegistrationDialog);
   closeRegistration.addEventListener("click", () => registrationDialog.close());
   registrationDialog.addEventListener("close", () => {
     openRegistration.setAttribute("aria-expanded", "false");
@@ -61,6 +62,8 @@ import { mountShoeAccountUI } from "./shoe-account-ui.mjs";
   const communitySearchTab = document.getElementById("community-tab-search");
   const communityStatsPanel = document.getElementById("community-stats-panel");
   const communitySearchControls = document.getElementById("community-search-controls");
+  const communitySearchLock = document.getElementById("community-search-lock");
+  const communityUnlockRegistration = document.getElementById("community-unlock-registration");
   const communitySearch = document.getElementById("community-search");
   const communityManufacturers = document.getElementById("community-manufacturers");
   const manufacturerSelect = document.getElementById("manufacturer");
@@ -93,6 +96,7 @@ import { mountShoeAccountUI } from "./shoe-account-ui.mjs";
   let communityManufacturer;
   let communityManufacturerSignature = "";
   let communityManufacturerButtons = [];
+  let communitySearchWasUnlocked = false;
   const openShoeEntries = { records: new Set(), community: new Set() };
   const accountUI = mountShoeAccountUI({ api: account, document, onSignIn: loadAccountRecords,
     onSignOut: showGuestRecords, onImport: importGuestRecords,
@@ -783,6 +787,7 @@ import { mountShoeAccountUI } from "./shoe-account-ui.mjs";
 
   function renderRecords() {
     renderFeaturedShoe();
+    renderCommunityView();
     const focusedLabelId = [...recordLabelInputs].find(([, input]) => input === document.activeElement)?.[0];
     const labelSelection = focusedLabelId ? [document.activeElement.selectionStart, document.activeElement.selectionEnd] : null;
     recordLabelInputs.clear();
@@ -868,7 +873,6 @@ import { mountShoeAccountUI } from "./shoe-account-ui.mjs";
     communityModels = communityStatistics.map((stat) => ({ shoeName: stat.shoe_name }));
     refreshManufacturers();
     refreshModels(true);
-    renderCommunityView();
     renderRecords();
   }
 
@@ -902,6 +906,7 @@ import { mountShoeAccountUI } from "./shoe-account-ui.mjs";
         button.textContent = label;
         button.setAttribute("aria-controls", "community-stats-body");
         button.addEventListener("click", () => {
+          if (!canSearchCommunity()) return;
           if (communityManufacturer !== key) communitySearch.value = "";
           communityManufacturer = key;
           renderCommunityView();
@@ -912,19 +917,42 @@ import { mountShoeAccountUI } from "./shoe-account-ui.mjs";
     }
     communityManufacturerButtons.forEach(({ key, button }) => {
       button.setAttribute("aria-pressed", String(communityManufacturer === key));
-      button.disabled = communityLoadState !== "ready" || communityStatistics.length === 0;
+      button.disabled = !canSearchCommunity() || communityLoadState !== "ready" || communityStatistics.length === 0;
     });
   }
 
+  function canSearchCommunity() {
+    return records.some((record) => record.lifecycle === "retired");
+  }
+
   function renderCommunityView() {
+    const unlocked = canSearchCommunity();
+    if (communitySearchWasUnlocked && !unlocked) {
+      communitySearch.value = "";
+      communityManufacturer = undefined;
+      openShoeEntries.community.clear();
+    }
+    communitySearchWasUnlocked = unlocked;
     renderCommunityManufacturers();
     const searching = communityView === "search";
+    const locked = searching && !unlocked;
     communityTopTab.setAttribute("aria-selected", String(!searching));
     communitySearchTab.setAttribute("aria-selected", String(searching));
     communityTopTab.tabIndex = searching ? -1 : 0;
     communitySearchTab.tabIndex = searching ? 0 : -1;
     communityStatsPanel.setAttribute("aria-labelledby", searching ? communitySearchTab.id : communityTopTab.id);
-    communitySearchControls.hidden = !searching;
+    communitySearchControls.hidden = !searching || locked;
+    communitySearch.disabled = !unlocked;
+    communitySearchLock.hidden = !locked;
+    communityStatsBody.hidden = locked;
+    communityStatus.hidden = locked;
+    communityUnlockRegistration.disabled = isSaving || (account.signedIn && !cloudReady);
+    if (locked) {
+      communityRankingScale.hidden = true;
+      communityStatus.textContent = "";
+      communityStatsBody.innerHTML = "";
+      return;
+    }
     const keywords = cleanName(communitySearch.value).split(" ").map(nameKey).filter(Boolean);
     const hasSearch = communityManufacturer !== undefined || keywords.length > 0;
     const visible = searching
@@ -1263,6 +1291,13 @@ import { mountShoeAccountUI } from "./shoe-account-ui.mjs";
     });
   });
   communitySearch.addEventListener("input", renderCommunityView);
+  communityUnlockRegistration.addEventListener("click", () => {
+    if (isSaving || (account.signedIn && !cloudReady)) return;
+    lifecycleSelect.value = "retired";
+    updateLifecycleFields();
+    openRegistrationDialog();
+    manufacturerSelect.focus();
+  });
 
   function selectRecordTab(view, focus = false) {
     recordView = view;

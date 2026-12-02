@@ -68,7 +68,7 @@ async function startApp(saved = [], enabled = false, communityStats = [], settin
     "personal-records-count",
     "featured-shoe", "featured-shoe-name", "featured-shoe-pair", "featured-shoe-distance-label", "featured-shoe-remaining", "featured-shoe-status", "featured-shoe-meter", "featured-shoe-progress", "featured-shoe-percentage", "featured-shoe-reference",
     "community-tab-top", "community-tab-search", "community-stats-panel", "community-search-controls", "community-search",
-    "community-manufacturers",
+    "community-manufacturers", "community-search-lock", "community-unlock-registration",
     "community-ranking-scale", "community-ranking-maximum",
     "manufacturer", "shoe-name", "custom-manufacturer", "custom-shoe-name",
     "custom-manufacturer-wrap", "custom-shoe-name-wrap", "manufacturer-name-options", "model-name-suggestions", "distance", "pair-label"];
@@ -391,7 +391,7 @@ const rankedStats = [
   ["HOKA Clifton 10", 15], ["adidas ADIZERO EVO SL", 20], ["ASICS NOVABLAST 5", 25], ["NIKE Pegasus 41", 30]
 ].map(([shoe_name, sample_count]) => ({ shoe_name, sample_count, average_km: 600, median_km: 600,
   minimum_km: 400, maximum_km: 800 }));
-const rankedApp = await startApp([], true, rankedStats, { statsPageSize: 3 });
+const rankedApp = await startApp([legacy], true, rankedStats, { statsPageSize: 3 });
 const ranked = rankedApp.elements;
 const resultModels = () => statItems(ranked, "community-stats-body").map((row) => row.model.textContent);
 assert.equal(ranked["community-stats-body"].children.length, 5);
@@ -435,7 +435,7 @@ await ranked["community-search"].emit("input");
 assert.equal(ranked["community-stats-body"].children[0].textContent, "メーカーを選ぶか、メーカー名・シューズ名を入力してください。");
 
 const allStats = Array.from({ length: 1001 }, (_, i) => ({ ...rankedStats[0], shoe_name: `Large Brand Model ${i}`, sample_count: i + 1 }));
-const allStatsApp = await startApp([], true, allStats);
+const allStatsApp = await startApp([legacy], true, allStats);
 assert.equal(statItems(allStatsApp.elements, "community-stats-body")[0].model.textContent, "Large Brand Model 1000");
 assert.ok(allStatsApp.requests.some((url) => url.includes("shoe_lifespan_stats") && url.includes("offset=1000")));
 await allStatsApp.elements["community-tab-search"].emit("click");
@@ -444,7 +444,7 @@ await allStatsApp.elements["community-search"].emit("input");
 assert.equal(allStatsApp.elements["community-stats-body"].children.length, 1);
 assert.equal(statItems(allStatsApp.elements, "community-stats-body")[0].model.textContent, "Large Brand Model 1000");
 
-const statsErrorApp = await startApp([], true, [], { statsFailure: true });
+const statsErrorApp = await startApp([legacy], true, [], { statsFailure: true });
 await statsErrorApp.elements["community-tab-search"].emit("click");
 statsErrorApp.elements["community-search"].value = "NIKE";
 await statsErrorApp.elements["community-search"].emit("input");
@@ -1008,7 +1008,7 @@ const lifespanRanking = [
   { ...referenceStat, shoe_name: "NIKE Pegasus 41", average_km: 780, sample_count: 1 },
   { ...referenceStat, shoe_name: "HOKA Rincon 4", average_km: 820, sample_count: 3 }
 ];
-const graphApp = await startApp([], true, lifespanRanking);
+const graphApp = await startApp([legacy], true, lifespanRanking);
 const graph = graphApp.elements;
 let graphRows = statItems(graph, "community-stats-body");
 assert.deepEqual(graphRows.map((row) => row.model.textContent), ["Rincon 4", "Pegasus 41", "NOVABLAST 5", "Vaporfly 3"]);
@@ -1047,7 +1047,7 @@ assert.deepEqual(statItems(rankingTies.elements, "community-stats-body").map((ro
 assert.equal(rankingTies.elements["community-ranking-maximum"].textContent, "780.0 km");
 console.log("PASS: lifespan-ranked bars, common zero baseline and proportional lengths, visible distances/counts, ranking/search disclosure state, ties and invalid data");
 
-const makerSearchApp = await startApp([], true, rankedStats);
+const makerSearchApp = await startApp([legacy], true, rankedStats);
 const makerSearch = makerSearchApp.elements;
 await makerSearch["community-tab-search"].emit("click");
 const makerButton = (label) => makerSearch["community-manufacturers"].children.find((button) => button.textContent === label);
@@ -1093,7 +1093,7 @@ makerSearch["community-search"].value = "ニューバランス";
 await makerSearch["community-search"].emit("input");
 assert.deepEqual(statItems(makerSearch, "community-stats-body").map((row) => row.model.textContent), ["FuelCell Rebel v5"]);
 
-const newMakerApp = await startApp([], true, [
+const newMakerApp = await startApp([legacy], true, [
   { ...referenceStat, shoe_name: "Shared Brand Handmade Runner" },
   { ...referenceStat, shoe_name: "メーカー不明のシューズ" }
 ], { catalog: [{ manufacturer: "Shared Brand", model_name: "Handmade Runner", shoe_name: "Shared Brand Handmade Runner" }] });
@@ -1244,3 +1244,108 @@ assert.equal(featuredCloud.elements["featured-shoe-name"].textContent,"");
 cloudApi.signedIn=false;featuredCloud.accountActions.onSignOut();
 assert.equal(featuredCloud.elements["featured-shoe"].getAttribute("data-record-id"),featuredBase.id);
 console.log("PASS: featured active pair selected by lowest remaining percentage, same-model pair labels, percentage bands, overdue priority/ring clamping, tab independence, live edits/deletes, missing/error/generation exclusions, deterministic ties and private/guest isolation");
+
+// Search eligibility follows saved completed records, never drafts or active pairs.
+const gatedApp = await startApp([], true, rankedStats, { lifecycle: "active" });
+const ge = gatedApp.elements;
+assert.equal(statItems(ge).length, 5);
+assert.equal(ge["community-search-lock"].hidden, true);
+await ge["community-tab-search"].emit("click");
+function assertSearchLocked(elements) {
+  assert.equal(elements["community-search-lock"].hidden, false);
+  assert.equal(elements["community-search-controls"].hidden, true);
+  assert.equal(elements["community-stats-body"].hidden, true);
+  assert.equal(elements["community-stats-body"].children.length, 0);
+  assert.equal(elements["community-search"].disabled, true);
+  assert.ok(elements["community-manufacturers"].children.every(button => button.disabled));
+}
+assertSearchLocked(ge);
+ge["community-search"].value = "NIKE";
+await ge["community-search"].emit("input");
+await ge["community-manufacturers"].children[0].emit("click");
+assertSearchLocked(ge);
+await ge["community-tab-top"].emit("click");
+assert.equal(statItems(ge).length, 5);
+assert.equal(ge["community-stats-body"].hidden, false);
+await ge["community-tab-search"].emit("click");
+await ge["community-unlock-registration"].emit("click");
+assert.equal(ge["registration-dialog"].open, true);
+assert.equal(ge.lifecycle.value, "retired");
+assert.equal(ge.distance.min, "10");
+assert.equal(ge.manufacturer.focused, true);
+assert.equal(JSON.parse(gatedApp.storage.get("shoeLifespanRecordsV2")).length, 0);
+await ge["close-registration"].emit("click");
+assertSearchLocked(ge);
+await ge["community-unlock-registration"].emit("click");
+ge.manufacturer.value = "NIKE";
+await ge.manufacturer.emit("change");
+ge["shoe-name"].value = "Pegasus 41";
+ge.distance.value = "5";
+await ge["record-form"].emit("submit");
+assertSearchLocked(ge);
+ge.distance.value = "650";
+await ge["record-form"].emit("submit");
+assert.equal(ge["registration-dialog"].open, false);
+assert.equal(ge["community-tab-search"].getAttribute("aria-selected"), "true");
+assert.equal(ge["community-search-lock"].hidden, true);
+assert.equal(ge["community-search-controls"].hidden, false);
+assert.equal(ge["community-search"].disabled, false);
+await ge["community-manufacturers"].children[0].emit("click");
+assert.equal(statItems(ge).length, 7);
+const reloadedGate = await startApp(JSON.parse(gatedApp.storage.get("shoeLifespanRecordsV2")), true, rankedStats);
+await reloadedGate.elements["community-tab-search"].emit("click");
+assert.equal(reloadedGate.elements["community-search-lock"].hidden, true);
+await ge["record-tab-retired"].emit("click");
+await recordItems(ge)[0].remove.emit("click");
+assertSearchLocked(ge);
+assert.equal(ge["community-search"].value, "");
+await ge["community-tab-top"].emit("click");
+assert.equal(statItems(ge).length, 5);
+const activeGate = await startApp([activeFixture], true, rankedStats, { lifecycle: "active", submitFailure: true });
+await activeGate.elements["community-tab-search"].emit("click");
+assertSearchLocked(activeGate.elements);
+await recordItems(activeGate.elements)[0].edit.emit("click");
+getEditor(activeGate.elements).lifecycle.value = "retired";
+await getEditor(activeGate.elements).form.emit("submit");
+assert.equal(activeGate.elements["community-search-lock"].hidden, true);
+assert.equal(JSON.parse(activeGate.storage.get("shoeLifespanRecordsV2"))[0].shareStatus, "failed");
+
+// Eligibility must not carry from a guest into another account, including failed loads.
+cloudApi.signedIn = false;
+cloudRows.clear();
+const accountGate = await startApp([legacy], true, rankedStats, { accountApi: cloudApi });
+const age = accountGate.elements;
+await age["community-tab-search"].emit("click");
+assert.equal(age["community-search-lock"].hidden, true);
+cloudApi.signedIn = true;
+cloudListFailure = true;
+await assert.rejects(accountGate.accountActions.onSignIn(), /読み込み失敗/);
+assertSearchLocked(age);
+assert.equal(age["community-unlock-registration"].disabled, true);
+cloudListFailure = false;
+await accountGate.accountActions.onSignIn();
+assertSearchLocked(age);
+await age["community-unlock-registration"].emit("click");
+age.manufacturer.value = "NIKE";
+await age.manufacturer.emit("change");
+age["shoe-name"].value = "Pegasus 41";
+age.distance.value = "500";
+cloudFailure = true;
+await age["record-form"].emit("submit");
+assertSearchLocked(age);
+cloudFailure = false;
+await age["record-form"].emit("submit");
+assert.equal(age["community-search-lock"].hidden, true);
+cloudApi.signedIn = false;
+accountGate.accountActions.onSignOut();
+assert.equal(age["community-search-lock"].hidden, true);
+const emptyGuestGate = await startApp([], true, rankedStats, { accountApi: cloudApi });
+await emptyGuestGate.elements["community-tab-search"].emit("click");
+assertSearchLocked(emptyGuestGate.elements);
+cloudApi.signedIn = true;
+await emptyGuestGate.accountActions.onSignIn();
+assert.equal(emptyGuestGate.elements["community-search-lock"].hidden, true);
+cloudApi.signedIn = false;
+emptyGuestGate.accountActions.onSignOut();
+assertSearchLocked(emptyGuestGate.elements);
+console.log("PASS: public top five, concealed/disabled search before retirement, registration CTA, invalid drafts, saved retirement/reload unlock, last-deletion relock, failed public submission, failed private save/load and account/guest isolation");
