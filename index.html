@@ -5,6 +5,16 @@ description: 市民ランナーが練習日誌、ランニングシューズの�
 ---
 
 <div class="page-shell">
+  <section class="home-app-release" aria-labelledby="home-app-heading">
+    <img class="home-app-release__icon" src="{{ '/images/kutsudoki-icon-192.png' | relative_url }}" width="88" height="88" alt="">
+    <div class="home-app-release__heading">
+      <p class="home-app-release__announcement">アプリをリリースしました！</p>
+      <h2 id="home-app-heading">KutsuDoki<span>クツドキ</span></h2>
+    </div>
+    <p class="home-app-release__description">シューズの走行距離を記録して、みんなの平均寿命と比較。交換時期を考える目安に。</p>
+    <a class="home-app-release__link" href="{% if site.kutsudoki.app_origin and site.kutsudoki.app_origin != '' %}{{ site.kutsudoki.app_origin | escape }}/running/shoe-lifespan.html{% else %}{{ '/running/shoe-lifespan.html' | relative_url }}{% endif %}" rel="noreferrer">KutsuDokiを使う</a>
+  </section>
+
   <div class="home-grid">
     <section>
       <p class="section-kicker">Latest posts</p>
