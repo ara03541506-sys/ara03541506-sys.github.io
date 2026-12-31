@@ -5,9 +5,18 @@ description: "旅行から帰っても傷口が塞がらず、再手術と3週�
 categories: theory
 series: achilles-diary
 series_order: 8
-image: /images/plate.JPG
+image: /images/achilles-after-trip-cover.jpg
+social_image: /images/achilles-after-trip-social.jpg
+image_alt: "アキレス腱断裂日記 43〜48日目 帰国後に再入院の話が出た"
+image_width: 1200
+image_height: 630
 permalink: /running/achilles-tendon-rupture-after-trip.html
 ---
+
+<figure>
+  <img src="{{ '/images/achilles-after-trip-cover.jpg' | relative_url }}" alt="診察室の椅子のそばに置かれた黒い歩行用装具" width="1536" height="1024" decoding="async">
+  <figcaption>AIで生成したイメージ</figcaption>
+</figure>
 
 ## 43日目｜帰国翌日、傷口がまだ塞がっていなかった
 
