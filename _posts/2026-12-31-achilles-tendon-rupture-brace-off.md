@@ -6,8 +6,8 @@ description: "術後92日目、ついに装具を卒業。普通に出社でき�
 categories: theory
 series: achilles-diary
 series_order: 10
-image: /images/achilles-brace-off-cover.jpg
-image_alt: "日差しの入る玄関に並んだランニングシューズと、脱いだ歩行用装具"
+image: /images/achilles-brace-off-cover.jpg?v=2
+image_alt: "日差しの入る玄関に並んだ黒いランニングシューズと、脱いだ歩行用装具"
 image_width: 1536
 image_height: 1024
 permalink: /running/achilles-tendon-rupture-brace-off.html
