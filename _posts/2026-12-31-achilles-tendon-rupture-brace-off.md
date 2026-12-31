@@ -15,7 +15,6 @@ permalink: /running/achilles-tendon-rupture-brace-off.html
 
 <figure>
   <img src="{{ page.image | relative_url }}" alt="{{ page.image_alt }}" width="1536" height="1024" decoding="async">
-  <figcaption>AIで生成したイメージ</figcaption>
 </figure>
 
 ## 85日目｜近所を歩いてみたら、15分で限界

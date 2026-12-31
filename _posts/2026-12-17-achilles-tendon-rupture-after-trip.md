@@ -15,7 +15,6 @@ permalink: /running/achilles-tendon-rupture-after-trip.html
 
 <figure>
   <img src="{{ '/images/achilles-after-trip-cover.jpg' | relative_url }}" alt="診察室の椅子のそばに置かれた黒い歩行用装具" width="1536" height="1024" decoding="async">
-  <figcaption>AIで生成したイメージ</figcaption>
 </figure>
 
 ## 43日目｜帰国翌日、傷口がまだ塞がっていなかった

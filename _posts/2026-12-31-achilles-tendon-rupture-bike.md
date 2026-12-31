@@ -14,7 +14,6 @@ permalink: /running/achilles-tendon-rupture-bike.html
 
 <figure>
   <img src="{{ page.image | relative_url }}" alt="{{ page.image_alt }}" width="1536" height="1024" decoding="async">
-  <figcaption>AIで生成したイメージ</figcaption>
 </figure>
 
 ## 50日目｜入院がいったん見送りになってからの診察
